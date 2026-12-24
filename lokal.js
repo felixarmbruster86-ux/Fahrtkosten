@@ -101,22 +101,28 @@ const Lokal=(()=>{
   function engine(){
     return eng??=limit((async()=>{if(!window.Tesseract)await script(OCR);return Tesseract.createWorker('deu',1)})(),90000).catch(e=>{eng=null;throw e});
   }
+  const warm=()=>{chain=chain.then(engine).catch(()=>{})};
+  const loaded=()=>!!window.Tesseract&&!!eng;
   async function kill(){const e=eng;eng=null;try{(await e)?.terminate()}catch{}}
   function read(job){
     const p=chain.then(async()=>{clearTimeout(idle);try{return await limit(job(await engine()),60000)}catch(e){await kill();throw e}finally{idle=setTimeout(kill,90000)}});
     chain=p.catch(()=>{});return p;
   }
   // Graustufen mit gestrecktem Kontrast; dunkler Grund wird umgekehrt, da die Erkennung dunkle Schrift auf Hell erwartet
-  async function prep(file,max,flip=false){
+  async function prep(file,max,flip=false,cut=null,blur=0){
     const url=URL.createObjectURL(file);
     try{
       const im=new Image();im.src=url;await im.decode();
-      const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
-      c.width=Math.max(1,Math.round(im.naturalWidth*s));c.height=Math.max(1,Math.round(im.naturalHeight*s));
-      const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
-      const d=g.getImageData(0,0,c.width,c.height),p=d.data,h=new Uint32Array(256),n=p.length/4;let sum=0;
-      for(let i=0;i<p.length;i+=4){const v=(p[i]*77+p[i+1]*150+p[i+2]*29)>>8;p[i]=v;h[v]++;sum+=v}
-      let lo=0,hi=255,a=0;while(lo<254&&(a+=h[lo])<n*.01)lo++;a=0;while(hi>lo+1&&(a+=h[hi])<n*.01)hi--;
+      const W=im.naturalWidth,H=im.naturalHeight,c=document.createElement('canvas');
+      // Ausschnitt um den angetippten Punkt, auf lesbare Größe gebracht
+      let x=0,y=0,w=W,h=H;
+      if(cut){w=W*cut.w;h=Math.min(H,w*.32);x=Math.min(W-w,Math.max(0,cut.x*W-w/2));y=Math.min(H-h,Math.max(0,cut.y*H-h/2))}
+      const s=cut?max/w:Math.min(1,max/Math.max(W,H));
+      c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));
+      const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);if(blur)g.filter='blur('+blur+'px)';g.drawImage(im,x,y,w,h,0,0,c.width,c.height);g.filter='none';
+      const d=g.getImageData(0,0,c.width,c.height),p=d.data,hist=new Uint32Array(256),n=p.length/4;let sum=0;
+      for(let i=0;i<p.length;i+=4){const v=(p[i]*77+p[i+1]*150+p[i+2]*29)>>8;p[i]=v;hist[v]++;sum+=v}
+      let lo=0,hi=255,a=0;while(lo<254&&(a+=hist[lo])<n*.01)lo++;a=0;while(hi>lo+1&&(a+=hist[hi])<n*.01)hi--;
       const inv=(sum/n<115)!==flip;
       for(let i=0;i<p.length;i+=4){let v=Math.max(0,Math.min(255,(p[i]-lo)*255/(hi-lo)));if(inv)v=255-v;p[i]=p[i+1]=p[i+2]=v}
       g.putImageData(d,0,0);return c;
@@ -126,7 +132,7 @@ const Lokal=(()=>{
   function pickOdo(texts,last){
     const words=texts.map(t=>t.split(/\s+/).map(w=>w.replace(/\D/g,'')).filter(Boolean));
     const exact=words.flat(),joined=words.flatMap(w=>w.slice(1).map((x,i)=>w[i]+x));
-    if(last==null){const c=[...new Set([...exact,...joined].filter(w=>/^[1-9]\d{4,5}$/.test(w)))];return c.length===1?+c[0]:null}
+    if(last==null){for(const set of[exact,joined]){const c=[...new Set(set.filter(w=>/^[1-9]\d{4,5}$/.test(w)))];if(c.length)return c.length===1?+c[0]:null}return null}
     const L=String(last).length,part=[...exact,...joined].flatMap(w=>{const o=[];for(const n of[L,L+1])for(let i=0;i+n<=w.length;i++)o.push(w.slice(i,i+n));return o});
     for(const set of[exact,joined,part]){
       const n={};for(const w of set){const v=+w;if(w.length<=7&&v>last&&v<=last+1500)n[v]=(n[v]||0)+1}
@@ -134,14 +140,35 @@ const Lokal=(()=>{
     }
     return null;
   }
+  // Zahlen, die der Stand sein könnten, häufigste zuerst
+  function options(texts,last,join){
+    const n={};
+    for(const t of texts){
+      const w=t.split(/\s+/).map(x=>x.replace(/\D/g,'')).filter(Boolean);
+      for(const x of new Set(join?[...w,...w.slice(1).map((b,i)=>w[i]+b)]:w))if(/^[1-9]\d{3,6}$/.test(x)&&(last==null||+x>last&&+x<=last+30000))n[x]=(n[x]||0)+(x.length===5||x.length===6?2:1);
+    }
+    return Object.entries(n).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,5).map(e=>+e[0]);
+  }
+  const DIG='0123456789. ';
+  // Liest nur um den angetippten Punkt (x, y als Anteil des Bildes); das Weichzeichnen verbindet Segmentziffern
+  async function odoAt(file,last,x,y){
+    const texts=[],seen={};
+    for(const w of[.5,.3])for(const blur of[0,4])for(const flip of[false,true]){
+      const c=await prep(file,1100,flip,{x,y,w},blur);
+      const t=await read(async k=>{await k.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:DIG});return(await k.recognize(c)).data.text});
+      texts.push(t);const k=pickOdo([t],last);
+      if(k!==null&&(last!=null||(seen[k]=(seen[k]||0)+1)>1))return{km:k,options:[]};
+    }
+    return{km:null,options:options(texts,last,true)};
+  }
   async function odo(file,last){
     const texts=[];
     for(const[flip,psm]of[[false,'11'],[true,'11'],[false,'6']]){
       const c=await prep(file,1800,flip);
       texts.push(await read(async w=>{await w.setParameters({tessedit_pageseg_mode:psm,tessedit_char_whitelist:'0123456789. '});return(await w.recognize(c)).data.text}));
-      if(last!=null){const k=pickOdo(texts,last);if(k!==null)return k}
+      if(last!=null){const k=pickOdo(texts,last);if(k!==null)return{km:k,options:[]}}
     }
-    return pickOdo(texts,last);
+    const km=pickOdo(texts,last);return{km,options:km===null?options(texts,last):[]};
   }
   const pad=n=>String(n).padStart(2,'0');
   const KIND=[['Kfz-Steuer',/kraftfahrzeugsteuer|kfz-?steuer|hauptzollamt/],['TÜV',/hauptuntersuchung|\btüv\b|\bdekra\b|abgasuntersuchung/],['Versicherung',/versicherung|haftpflicht|\bkasko\b/],['Leasing',/leasing/],['Kreditzinsen',/darlehen|sollzins|kreditzins/],['Tanken',/diesel|super\s?e?\s?\d|\be10\b|\be5\b|tankstelle|zapfs|\baral\b|\bshell\b|\besso\b|totalenergies|\bjet\b/],['Reifen',/reifen/],['Parken',/parkschein|parkhaus|parkgeb|parkticket|parkzeit/],['Werkstatt',/werkstatt|bremse|ölwechsel|inspektion|ersatzteil|arbeitslohn|autohaus|kfz-?service/]];
@@ -199,5 +226,5 @@ const Lokal=(()=>{
     const o=document.createElement('canvas'),q=a%180!==0;o.width=q?c.height:c.width;o.height=q?c.width:c.height;
     const g=o.getContext('2d');g.translate(o.width/2,o.height/2);g.rotate(a*Math.PI/180);g.drawImage(c,-c.width/2,-c.height/2);return o;
   }
-  return{open,OLD,newId,saveCats,db,assets,save,backup,readBackup,restore,odo,bill,pickOdo,parseBill};
+  return{open,OLD,newId,saveCats,db,assets,save,backup,readBackup,restore,odo,odoAt,warm,loaded,bill,pickOdo,parseBill};
 })();

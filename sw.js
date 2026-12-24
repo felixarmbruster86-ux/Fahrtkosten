@@ -1,5 +1,5 @@
 // Macht die App offline nutzbar. Eigene Dateien: erst Netz, sonst Speicher. Schrift und Texterkennung: erst Speicher.
-const APP='fk-app-2',EXT='fk-ext-1';
+const APP='fk-app-3',EXT='fk-ext-1';
 const FILES=['./','index.html','lokal.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maske.png'];
 const HOSTS=['cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(APP).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));

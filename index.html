@@ -115,6 +115,7 @@ summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600;color:va
   <button type="button" class="pic" id="pic" aria-label="Foto vergrößern" hidden><img alt="Foto vom Tacho"></button>
   <label><span id="odoL">Kilometerstand</span><input id="odo" inputmode="numeric" autocomplete="off" placeholder="z. B. 84.210"></label>
   <p id="info" role="status"></p>
+  <div class="chips" id="odoOpt" hidden></div>
   <div class="two"><label>Datum<input type="date" id="day"></label><label>Notiz (optional)<input id="note" maxlength="80" autocomplete="off"></label></div>
   <details id="split"><summary>Vorherige Fahrt vergessen?</summary><div class="two"><label>Diese Fahrt hatte (km)<input id="part" inputmode="numeric" autocomplete="off"></label><label>Der Rest war<select id="rest"></select></label></div></details>
   <p class="err" id="eTrip" role="alert"></p>
@@ -288,10 +289,17 @@ async function stored(id,box='pic'){
 }
 const begin=()=>{ctl?.abort();picJob++;return ctl=new AbortController()};
 const noOcr=()=>navigator.onLine?'Ablesen hat nicht geklappt. Tippe die Werte vom Foto ab.':'Für das erste Ablesen brauchst du einmal Internet. Tippe die Werte vom Foto ab.';
-for(const i of['pic','cPic'])$(i).onclick=()=>$(i).classList.toggle('big');
+$('cPic').onclick=()=>$('cPic').classList.toggle('big');
+// Neues Tachofoto: Antippen liest genau diese Stelle. Gespeichertes Foto: Antippen vergrößert.
+$('pic').onclick=e=>{
+  if(!shotFile){$('pic').classList.toggle('big');return}
+  const im=$('pic').querySelector('img'),r=im.getBoundingClientRect(),s=Math.min(r.width/im.naturalWidth,r.height/im.naturalHeight),w=im.naturalWidth*s,h=im.naturalHeight*s;
+  const x=(e.clientX-r.left-(r.width-w)/2)/w,y=(e.clientY-r.top-(r.height-h)/2)/h;
+  if(x>=0&&x<=1&&y>=0&&y<=1)readOdo(f=>Lokal.odoAt(f,trips.at(-1)?.odo??null,x,y),true);
+};
 function openTrip(row){
   if(!KEYS.length){openCats(true);return}
-  edit=row||null;photo=null;touched=!!row;$('eTrip').textContent='';$('split').open=false;$('part').value='';
+  edit=row||null;photo=null;shotFile=null;offer([]);touched=!!row;$('eTrip').textContent='';$('split').open=false;$('part').value='';
   $('odo').value=row?num(row.odo):'';$('day').value=row?row.date:today();$('note').value=row?.note||'';
   const start=row?row.start:!trips.length;
   $('tT').textContent=start?'Startstand':row?'Fahrt ändern':'Neue Fahrt';
@@ -323,6 +331,22 @@ async function shrink(file){
     return await new Promise((r,j)=>c.toBlob(b=>b?r(b):j(new Error()),'image/jpeg',.8));
   }finally{URL.revokeObjectURL(url)}
 }
+let shotFile=null,readNo=0;
+function offer(list){
+  $('odoOpt').hidden=!list.length;$('odoOpt').innerHTML=list.map(n=>`<button type="button" data-km="${n}">${num(n)}</button>`).join('');
+}
+$('odoOpt').onclick=e=>{const b=e.target.closest('[data-km]');if(b){$('odo').value=num(+b.dataset.km);touched=true;offer([]);info()}};
+const TAP='Tippe im Foto genau auf den Kilometerstand, dann lese ich nur diese Stelle. Oder tippe ihn ein.';
+async function readOdo(job,spot=false){
+  const no=++readNo,sig=ctl.signal,gone=()=>sig.aborted||no!==readNo||touched;
+  if(spot)touched=false;
+  offer([]);info(!Lokal.loaded()?'Die Texterkennung wird geladen. Beim ersten Mal kann das etwas dauern.':spot?'Diese Stelle wird gelesen …':'Der Stand wird abgelesen. Du kannst ihn auch gleich eintippen.');
+  try{
+    const r=await job(shotFile);if(gone())return;
+    if(r.km!==null){$('odo').value=num(r.km);info();$('info').textContent='Abgelesen, bitte mit dem Foto vergleichen. '+$('info').textContent+' Falsch? Tippe im Foto auf den Kilometerstand.';return}
+    offer(r.options);info(r.options.length?'Welche Zahl ist der Kilometerstand? '+TAP:spot?'Diese Stelle ist nicht lesbar. Tippe den Stand ein.':'Nicht sicher erkannt. '+TAP);
+  }catch{if(!gone())info(noOcr())}
+}
 async function shot(file){
   if(!file||!ready)return;
   openTrip(null);if(!KEYS.length)return;const my=begin(),last=trips.at(-1)?.odo??null;
@@ -330,14 +354,7 @@ async function shot(file){
   let b;try{b=await shrink(file)}catch{if(!my.signal.aborted)info('Das Bild lässt sich nicht öffnen. Tippe den Stand ein.');return}
   if(my.signal.aborted)return;
   photo=b;URL.revokeObjectURL(photoUrl);photoUrl=URL.createObjectURL(b);setPic(photoUrl);
-  if(!touched)info('Der Stand wird abgelesen. Du kannst ihn auch gleich eintippen.');
-  try{
-    const k=await Lokal.odo(file,last);
-    if(my.signal.aborted||touched)return;
-    if(k===null){info('Nicht sicher lesbar. Tippe den Stand vom Foto ab.');return}
-    $('odo').value=num(k);info();
-    $('info').textContent='Abgelesen, bitte mit dem Foto vergleichen. '+$('info').textContent;
-  }catch{if(!my.signal.aborted&&!touched)info(noOcr())}
+  shotFile=file;if(!touched)readOdo(f=>Lokal.odo(f,last));
 }
 async function attach(col,id,blob){
   if(!blob||!assets)return;
@@ -385,8 +402,8 @@ $('delTrip').onclick=()=>{const r=edit,next=trips.some(t=>t.odo>r.odo);$('dTrip'
 $('dTrip').onclose=()=>ctl?.abort();
 // Enter würde sonst die erste Kategorie auslösen
 $('fTrip').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&$('saveStart').hidden){e.preventDefault();e.target.blur()}};
-$('odo').oninput=()=>{touched=true;$('eTrip').textContent='';info()};
-$('cam').onclick=()=>$('camFile').click();$('gal').onclick=()=>$('galFile').click();$('man').onclick=()=>openTrip(null);
+$('odo').oninput=()=>{touched=true;offer([]);$('eTrip').textContent='';info()};
+$('cam').onclick=()=>{Lokal.warm();$('camFile').click()};$('gal').onclick=()=>{Lokal.warm();$('galFile').click()};$('man').onclick=()=>openTrip(null);
 for(const f of['camFile','galFile'])$(f).onchange=e=>{const x=e.target.files[0];e.target.value='';shot(x)};
 $('trips').onclick=e=>{const b=e.target.closest('[data-t]'),r=b&&trips.find(t=>t.id===b.dataset.t);if(r)openTrip(r)};
 $('more').onclick=()=>{all=!all;render()};
@@ -409,7 +426,7 @@ async function bill(file){
   let b;try{b=await shrink(file)}catch{if(!my.signal.aborted)say('Das Bild lässt sich nicht öffnen. Tippe die Kosten ein.');return}
   if(my.signal.aborted)return;
   photo=b;URL.revokeObjectURL(photoUrl);photoUrl=URL.createObjectURL(b);setPic(photoUrl,'cPic');
-  say('Die Rechnung wird abgelesen. Du kannst auch gleich tippen.');
+  say(Lokal.loaded()?'Die Rechnung wird abgelesen. Du kannst auch gleich tippen.':'Die Texterkennung wird geladen. Beim ersten Mal kann das etwas dauern.');
   try{
     const r=await Lokal.bill(file,today());
     if(my.signal.aborted)return;
@@ -422,7 +439,7 @@ async function bill(file){
     say(miss.length===3?'Nicht lesbar. Tippe die Kosten vom Foto ab.':(miss.length?'Nicht erkannt: Ergänze '+miss.join(' und ')+'. ':'')+(r.betrag&&!r.sicher?'Der Betrag ist unsicher, prüfe jede Ziffer mit dem Foto.':'Vergleiche alles kurz mit dem Foto.'));
   }catch{if(!my.signal.aborted)say(noOcr())}
 }
-$('bill').onclick=()=>$('billFile').click();$('billGal').onclick=()=>$('billGalFile').click();
+$('bill').onclick=()=>{Lokal.warm();$('billFile').click()};$('billGal').onclick=()=>{Lokal.warm();$('billGalFile').click()};
 for(const f of['billFile','billGalFile'])$(f).onchange=e=>{const x=e.target.files[0];e.target.value='';bill(x)};
 $('dCost').onclose=()=>ctl?.abort();
 $('fCost').addEventListener('input',e=>{mine.add(e.target.id);dup()});
