@@ -1,0 +1,18 @@
+{
+  "name": "Fahrtenkosten",
+  "short_name": "Fahrtenkosten",
+  "description": "Kilometer erfassen und Autokosten auf eigene Kategorien verteilen",
+  "lang": "de",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b4f9e",
+  "theme_color": "#0b4f9e",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maske.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
