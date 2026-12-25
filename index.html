@@ -32,7 +32,7 @@ header .in{display:grid;gap:16px}
 .odo span{margin-left:6px;font-weight:600}
 .shoot{display:flex;gap:10px;flex-wrap:wrap}
 .shoot button{flex:1 1 130px;border:2px solid #fff}
-.shoot #cam{flex:2 1 240px;background:#fff;color:#0b3f7f;font-size:19px;font-weight:800;min-height:60px;display:flex;gap:10px;align-items:center;justify-content:center}
+.shoot .main{flex:2 1 240px;background:#fff;color:#0b3f7f;font-size:19px;font-weight:800;min-height:60px;display:flex;gap:10px;align-items:center;justify-content:center}
 #state:empty{display:none}
 
 .sign{background:var(--yellow);color:#111;border-radius:16px;padding:7px;margin-top:-64px}
@@ -49,7 +49,7 @@ header .in{display:grid;gap:16px}
 .sum b{font-size:20px}
 
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:40px 56px;padding-block:40px}
-.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}.head button{flex:none}.head h2{overflow-wrap:anywhere}
 ul{list-style:none;margin:0;padding:0}
 li button{width:100%;display:flex;justify-content:space-between;gap:14px;text-align:start;border-radius:0;border-top:1px solid var(--line);padding:11px 0;font-weight:400}
 li b{display:block;overflow-wrap:anywhere}li .v{flex:none;font-weight:800;font-variant-numeric:tabular-nums}
@@ -75,23 +75,38 @@ form{display:grid;gap:14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border:1.5px solid var(--line);padding:6px 12px}
 .err{color:var(--red);font-weight:600}.err:empty{display:none}
 summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600;color:var(--link)}
-#toast{position:fixed;inset:auto 16px 20px;margin:auto;width:fit-content;max-width:calc(100vw - 32px);background:#15181c;color:#fff;border:1px solid #555;border-radius:10px;padding:8px 16px;display:flex;gap:14px;align-items:center;z-index:9}
+#toast{position:fixed;inset:auto 16px calc(76px + env(safe-area-inset-bottom));margin:auto;width:fit-content;max-width:calc(100vw - 32px);background:#15181c;color:#fff;border:1px solid #555;border-radius:10px;padding:8px 16px;display:flex;gap:14px;align-items:center;z-index:9}
 #toast button{color:var(--yellow);padding:0}
+body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav>div{display:flex;max-width:640px;margin:auto}
+nav button{flex:1;min-height:60px;border-radius:0;border-top:4px solid transparent;color:var(--mute);font-size:17px}
+nav button[aria-current=page]{border-top-color:var(--link);color:var(--ink);font-weight:800}
+#car{width:auto;max-width:58vw;background:#fff;color:#111;border-color:#fff;color-scheme:light;font-weight:600}
+.price{font-size:clamp(48px,13vw,76px);line-height:1;font-weight:800;margin:6px 0}
+.art{margin-top:14px}.art .r{display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:18px;line-height:1.25}
+.art i{display:block;height:10px;background:var(--line);border-radius:0 4px 4px 0;margin:3px 0}.art u{display:block;height:100%;background:var(--link);border-radius:0 4px 4px 0}
+.tot{display:flex;justify-content:space-between;gap:10px;font-weight:800;border-top:3px solid currentColor;margin-top:16px;padding-top:10px}
+#chart{display:block;width:100%;height:160px;touch-action:pan-y;cursor:crosshair}#chart text{fill:var(--mute);font-size:13px}
+li .v{text-align:end}li .v small{font-weight:400}
+li.car{display:flex;gap:14px;align-items:center;border-top:1px solid var(--line)}li.car button{border:0}li.car .link{width:auto;flex:none;font-weight:600}
 </style>
 </head>
 <body>
 <header><div class="in">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h1>Fahrtenkosten</h1><button id="inst" style="border:2px solid #fff" hidden>Installieren</button></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h1>Fahrtenkosten</h1><select id="car" aria-label="Auto" hidden></select><button id="inst" style="border:2px solid #fff" hidden>Installieren</button></div>
   <div><div class="odo" id="stand"></div><p id="standText">Daten werden geladen …</p></div>
-  <div class="shoot">
-    <button id="cam" disabled><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Tacho fotografieren</button>
+  <div class="shoot" id="shootT">
+    <button class="main" id="cam" disabled><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Tacho fotografieren</button>
     <button id="gal" disabled>Foto wählen</button><button id="man" disabled>Eintippen</button>
   </div>
+  <div class="shoot" id="shootC" hidden><button class="main" id="bill" disabled>Rechnung fotografieren</button><button id="billGal" disabled>Foto wählen</button><button id="addCost" disabled>Eintippen</button></div>
   <input type="file" id="camFile" accept="image/*" capture="environment" hidden><input type="file" id="galFile" accept="image/*" hidden>
   <p id="state" role="status"></p>
 </div></header>
 
 <main>
+<div data-page="fahrten">
 <div class="in"><section class="sign" aria-label="Kosten je Kategorie"><div>
   <div class="top"><h2 id="find">Was kostet dich welche Strecke?</h2>
   <select id="per" aria-label="Zeitraum"><option value="all">Gesamt</option><option value="m0">Dieser Monat</option><option value="m1">Letzter Monat</option><option value="y0">Dieses Jahr</option><option value="y1">Letztes Jahr</option></select></div>
@@ -100,15 +115,52 @@ summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600;color:va
 
 <div class="in cols">
   <section><div class="head"><h2>Fahrten</h2><button class="link" id="csv" hidden>Als CSV sichern</button></div><ul id="trips"></ul><button class="link" id="more" hidden>Alle Fahrten zeigen</button></section>
-  <section><div class="head"><h2>Autokosten</h2></div>
-  <div class="acts"><button class="pri" id="bill" disabled>Rechnung fotografieren</button><button id="billGal" disabled>Foto wählen</button><button id="addCost" disabled>Eintippen</button><button id="afa" disabled>Abschreibung</button></div>
-  <input type="file" id="billFile" accept="image/*" capture="environment" hidden><input type="file" id="billGalFile" accept="image/*" hidden><ul id="costs"></ul>
-  <p class="mute" style="margin-top:12px">Laufende Kosten zählen tagesgenau ab deinem Startstand bis heute. Verteilt wird nach gefahrenen Kilometern, außer du ordnest einen Posten direkt zu.</p></section>
+<section id="mon" hidden><h2 style="margin-bottom:10px">Kosten je Monat</h2><div class="scroll"><table><thead><tr id="monH"></tr></thead><tbody id="monB"></tbody></table></div></section>
 </div>
-<section class="in" id="mon" hidden><h2 style="margin-bottom:10px">Kosten je Monat</h2><div class="scroll"><table><thead><tr id="monH"></tr></thead><tbody id="monB"></tbody></table></div><p class="mute" style="margin-top:10px">Jeder Monat wird nach seinen eigenen Kilometern verteilt. Die Summe der Monate kann deshalb von „Gesamt“ abweichen.</p></section>
+<p class="in mute" style="padding-bottom:40px">Jede Fahrt kostet ihre Kilometer mal deinen aktuellen Kilometerpreis. Ändert sich der Preis, werden auch frühere Fahrten neu berechnet. Kosten, die du nur einer Kategorie zuordnest, verteuern allein deren Fahrten.</p>
+</div>
+
+<div data-page="kosten" hidden>
+<div class="in"><section class="sign" aria-label="Kilometerpreis"><div><b id="priceL"></b><p class="price" id="price"></p><p id="basis"></p></div></section></div>
+<div class="in cols">
+  <section id="artBox"><h2>Wofür das Geld weggeht</h2><div id="arts"></div><div class="tot"><span>Zusammen</span><span id="artSum"></span></div>
+  <div id="curve" style="margin-top:36px"><h2 style="margin-bottom:12px">Kilometerpreis im Verlauf</h2><svg id="chart" role="img"></svg><p class="mute" id="read" role="status"></p></div></section>
+  <section><div class="head"><h2>Autokosten</h2></div>
+  <div class="acts"><button id="afa" disabled>Abschreibung</button><button id="endBtn" disabled>Auto abschließen</button></div>
+  <input type="file" id="billFile" accept="image/*" capture="environment" hidden><input type="file" id="billGalFile" accept="image/*" hidden><ul id="costs"></ul>
+  <p class="mute" style="margin-top:12px">Laufende Kosten zählen tagesgenau ab deinem Startstand bis heute. Nach einem Verkauf nur bis zum Verkaufstag.</p></section>
+</div>
+</div>
+
+<div data-page="autos" hidden>
+<div class="in"><section class="sign" aria-label="Autos im Vergleich"><div><h2 id="cmpT" style="font-size:clamp(25px,4.5vw,36px)"></h2><div id="cmp"></div></div></section></div>
+<section class="in" style="padding-block:40px"><div class="head"><h2>Autos</h2><button class="link" id="carAdd" disabled>Auto hinzufügen</button></div><ul id="cars"></ul></section>
 <section class="in" style="padding-bottom:40px"><div class="head"><h2>Kategorien</h2><button class="link" id="catEd" disabled>Ändern</button></div><p class="mute" id="catText"></p></section>
 <section class="in" style="padding-bottom:48px"><h2 style="margin-bottom:6px">Daten sichern</h2><p class="mute" id="bakText" style="margin-bottom:12px"></p><div class="acts"><button id="bak" disabled>Sicherung speichern</button><button id="imp">Sicherung einspielen</button></div><input type="file" id="impFile" accept=".json,application/json" hidden></section>
+</div>
 </main>
+<nav aria-label="Bereiche"><div><button data-tab="fahrten" aria-current="page">Fahrten</button><button data-tab="kosten">Kosten</button><button data-tab="autos">Autos</button></div></nav>
+
+<dialog id="dCar" aria-labelledby="wT"><form id="fCar" novalidate>
+  <div class="head" style="margin:0"><h2 id="wT">Auto</h2><button type="button" class="link" data-close>Abbrechen</button></div>
+  <label>Name<input id="wName" maxlength="24" autocomplete="off" placeholder="z. B. Golf"></label>
+  <p class="mute" id="wInfo">Jedes Auto hat eigene Fahrten, eigene Kosten und einen eigenen Kilometerpreis. Die Kategorien gelten für alle.</p>
+  <p class="err" id="eCar" role="alert"></p>
+  <button class="pri">Speichern</button>
+  <button type="button" id="wEnd" style="border:1.5px solid var(--line)">Auto abschließen</button>
+  <button type="button" class="link" id="wDel" style="color:var(--red)">Auto löschen</button>
+</form></dialog>
+<dialog id="dEnd" aria-labelledby="xT"><form id="fEnd" novalidate>
+  <div class="head" style="margin:0"><h2 id="xT">Auto abschließen</h2><button type="button" class="link" data-close>Abbrechen</button></div>
+  <p class="mute" id="xInfo"></p>
+  <div class="two"><label>Verkauft am<input type="date" id="xDate"></label><label>Verkaufspreis in €<input id="xSum" inputmode="decimal" autocomplete="off" placeholder="z. B. 900"></label></div>
+  <p id="xHint"></p>
+  <ul id="xRows"></ul>
+  <div class="res" role="status"><span id="xL">Endgültiger Kilometerpreis</span><p class="price" style="font-size:44px" id="xPrice"></p></div>
+  <p class="err" id="eEnd" role="alert"></p>
+  <button class="pri">Abschließen</button>
+  <button type="button" class="link" id="xOpen">Abschluss aufheben</button>
+</form></dialog>
 
 <dialog id="dTrip" aria-labelledby="tT"><form id="fTrip" novalidate>
   <div class="head" style="margin:0"><h2 id="tT">Neue Fahrt</h2><button type="button" class="link" data-close>Abbrechen</button></div>
@@ -187,7 +239,15 @@ const int=s=>{s=String(s).replace(/[\s.']/g,'').replace(/,\d$/,'');return /^\d{1
 const money=s=>{s=String(s).replace(/[\s€]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return /^\d+(\.\d{1,2})?$/.test(s)?+s:null};
 
 const{db,assets}=Lokal;
-let trips=[],costs=[],ready=false,all=false;
+// raw und rawC: Einträge aller Autos. trips und costs: nur das gewählte Auto.
+let trips=[],costs=[],raw=[],rawC=[],ready=false,all=false;
+let CARS=Object.create(null),CK=[],cur='',tab='fahrten';
+const sold=()=>CARS[cur]?.sold||null;
+const carOf=r=>CARS[r.car]?r.car:CK[0];
+const tripsOf=id=>derive(raw.filter(r=>carOf(r)===id)),costsOf=id=>rawC.filter(c=>carOf(c)===id);
+function sync(){if(!CARS[cur])cur=CK[0]||'';trips=tripsOf(cur);costs=costsOf(cur);render()}
+function setCar(id){cur=id;all=false;memo('auto',id);sync()}
+const ct=n=>Math.abs(n)>=2?eur(n):(n*100).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+' Cent';
 let edit=null,photo=null,photoUrl='',touched=false,ctl=null,cEdit=null;
 
 /* ---------- Rechnen ---------- */
@@ -199,9 +259,12 @@ function derive(rows){
 // Betrag eines Postens im Fenster [a,b] (ISO-Tage, einschließlich)
 // Rechnerischer Wert des Autos zu Beginn des Tages d
 const gap=(a,b)=>Math.round((b-a)/864e5);
-function worth(c,d){
+function age(c,d){
   const s=day(c.date);let k=d.getFullYear()-s.getFullYear();if(plus(s,0,k)>d)k--;
-  const b=plus(s,0,k),x=Math.min(1,Math.max(0,(k+gap(b,d)/gap(b,plus(s,0,k+1)))/c.years));
+  const b=plus(s,0,k);return k+gap(b,d)/gap(b,plus(s,0,k+1));
+}
+function worth(c,d){
+  const x=Math.min(1,Math.max(0,age(c,d)/c.years));
   return c.mode==='deg'?c.price*(c.rest/c.price)**x:c.price-(c.price-c.rest)*x;
 }
 const plus=(d,n,y=0)=>new Date(d.getFullYear()+y,d.getMonth(),d.getDate()+n);
@@ -222,18 +285,39 @@ function costIn(c,a,b){
   }
   return sum;
 }
-function calc(a,b){
-  const first=trips[0]?.date;
-  const o={km:0,cost:0,afa:0,open:0,c:Object.fromEntries(KEYS.map(k=>[k,{km:0,n:0,eur:0}]))};
-  if(!first)return o;
-  if(a<first)a=first;
-  if(b>today())b=today();
-  if(a>b)return o;
-  for(const t of trips)if(!t.start&&o.c[t.cat]&&t.date>=a&&t.date<=b){o.km+=t.km;o.c[t.cat].km+=t.km;o.c[t.cat].n++}
-  let pot=0;
-  for(const c of costs){const v=costIn(c,a,b);o.cost+=v;if(c.kind==='afa')o.afa+=v;if(CAT[c.cat])o.c[c.cat].eur+=v;else pot+=v}
-  if(o.km)for(const k of KEYS)o.c[k].eur+=pot*o.c[k].km/o.km;else o.open=pot;
+// Nach dem Verkauf ersetzt der echte Preis den geschätzten Restwert, die Haltedauer endet am Verkaufstag
+function actual(c,s){
+  if(c.kind!=='afa'||!s||s.price===null)return c;
+  const years=age(c,plus(day(s.date),1));
+  return years>0?{...c,rest:s.price,years,mode:c.mode==='deg'&&s.price>0&&s.price<c.price?'deg':'lin'}:null;
+}
+const GROUPS=[['Kfz-Steuer',/steuer/],['Versicherung',/versicher|haftpflicht|kasko/],['Leasing',/leasing/],['Kreditzinsen',/zins|kredit|darlehen/],['Reifen',/reifen/],['TÜV',/tüv|hauptuntersuchung|dekra/],['Werkstatt',/werkstatt|reparatur|inspektion|ölwechsel/],['Tanken',/tanken|tankstelle|benzin|diesel|sprit|kraftstoff/],['Laden',/strom|\bladen\b|ladesäule/],['Parken',/park/]];
+function kindOf(c,s){
+  if(c.kind==='afa')return s?'Wertverlust':'Abschreibung';
+  const lead=c.name.split(',')[0].trim()||c.name,hit=t=>GROUPS.find(g=>g[1].test(t.toLowerCase()))?.[0];
+  return hit(lead)||hit(c.name)||lead;
+}
+// Alles seit dem Startstand bis zum Tag until, höchstens bis heute oder zum Verkauf.
+// rate = Preis je km einer Kategorie: gemeinsamer Preis plus direkt zugeordnete Kosten
+function total(T,C,s,until){
+  const o={km:0,cost:0,loss:0,pot:0,kinds:new Map(),from:T[0]?.date,c:Object.fromEntries(KEYS.map(k=>[k,{km:0,own:0,rate:0}]))};
+  let b=today();if(s&&s.date<b)b=s.date;if(until&&until<b)b=until;o.to=b;
+  if(!o.from)return o;
+  for(const t of T)if(!t.start&&o.c[t.cat]&&t.date<=b){o.km+=t.km;o.c[t.cat].km+=t.km}
+  if(o.from<=b)for(const c of C){
+    const e=actual(c,s),v=e?costIn(e,o.from,b):0;if(!v)continue;
+    const name=kindOf(c,s),k=name.toLowerCase(),g=o.kinds.get(k)||{name,eur:0};g.eur+=v;o.kinds.set(k,g);
+    o.cost+=v;if(c.kind==='afa')o.loss+=v;if(CAT[c.cat])o.c[c.cat].own+=v;else o.pot+=v;
+  }
+  for(const k of KEYS){const c=o.c[k];c.rate=(o.km?o.pot/o.km:0)+(c.km?c.own/c.km:0)}
   return o;
+}
+// Fahrten eines Zeitraums, bewertet mit den Preisen aus o. So ergeben alle Fahrten zusammen die Gesamtkosten.
+function part(T,o,a,b,whole){
+  const r={km:0,cost:0,c:Object.fromEntries(KEYS.map(k=>[k,{km:0,n:0,eur:0}]))};
+  for(const t of T)if(!t.start&&r.c[t.cat]&&t.date>=a&&t.date<=b&&t.date<=o.to){const c=r.c[t.cat];c.km+=t.km;c.n++;c.eur+=t.km*o.c[t.cat].rate;r.km+=t.km}
+  for(const k of KEYS){if(whole&&!o.c[k].km)r.c[k].eur+=o.c[k].own;r.cost+=r.c[k].eur}
+  return r;
 }
 function span(p){
   const n=new Date(),y=n.getFullYear(),m=n.getMonth();
@@ -247,30 +331,143 @@ function span(p){
 /* ---------- Anzeige ---------- */
 function render(){
   if(!ready)return;
-  const last=trips.at(-1);
+  const last=trips.at(-1),s=sold(),O=total(trips,costs,s),per=$('per').value;
+  $('car').hidden=CK.length<2;$('car').innerHTML=CK.map(k=>`<option value="${esc(k)}"${k===cur?' selected':''}>${esc(CARS[k].name)}${CARS[k].sold?' (verkauft)':''}</option>`).join('');
+  $('shootT').hidden=tab!=='fahrten'||!!s;$('shootC').hidden=tab!=='kosten';
   $('stand').innerHTML=last?[...String(last.odo)].map(d=>`<b>${d}</b>`).join('')+'<span>km</span>':'';
-  $('standText').textContent=last?'Letzter Stand, '+show(last.date):'Fotografiere jetzt deinen Tacho. Das wird dein Startstand, ab dann zählt jede Fahrt.';
-  const o=calc(...span($('per').value)),rank=[...KEYS].sort((a,b)=>o.c[b].eur-o.c[a].eur||o.c[b].km-o.c[a].km),t=o.c[rank[0]];
+  $('standText').textContent=s?'Verkauft am '+show(s.date)+'. Das Auto ist abgeschlossen.':last?'Letzter Stand, '+show(last.date):'Fotografiere jetzt deinen Tacho. Das wird dein Startstand, ab dann zählt jede Fahrt.';
+  const o=part(trips,O,...span(per),per==='all'),rank=[...KEYS].sort((a,b)=>o.c[b].eur-o.c[a].eur||o.c[b].km-o.c[a].km),t=o.c[rank[0]];
   const max=Math.max(0,...KEYS.map(k=>o.c[k].eur)),useKm=!max,mk=Math.max(1,...KEYS.map(k=>o.c[k].km));
   $('find').textContent=!last?'Was kostet dich welche Strecke?':max?(!rank[1]?CAT[rank[0]]+' kostet dich '+eur(t.eur):t.eur-o.c[rank[1]].eur<.005?'Die Kosten liegen gleichauf':CAT[rank[0]]+' kostet dich am meisten'):o.km?'Trag Kosten ein, dann siehst du Euro':'Noch keine Fahrten im Zeitraum';
-  $('dest').innerHTML=rank.map(k=>{const c=o.c[k];return `<div class="dest"><div class="r"><span style="overflow-wrap:anywhere">${esc(CAT[k])}</span><span>${useKm?num(c.km)+' km':eur(c.eur)}</span></div><i><u style="width:${(useKm?c.km/mk:c.eur/max)*100}%"></u></i><div>${useKm?'':num(c.km)+' km, '}${c.n} ${c.n===1?'Fahrt':'Fahrten'}${c.n&&c.eur?', '+eur(c.eur/c.n)+' je Fahrt':''}</div></div>`}).join('');
-  $('sum').innerHTML=`<span><b>${eur(o.cost)}</b> Autokosten${o.afa>.004?`, davon ${eur(o.afa)} Abschreibung`:''}</span><span><b>${num(o.km)} km</b> gefahren</span>`+(o.km&&o.cost?`<span><b>${eur(o.cost/o.km)}</b> je km</span>`:'')+(o.open>.004?`<span>${eur(o.open)} werden mit der ersten Fahrt im Zeitraum verteilt.</span>`:'');
+  $('dest').innerHTML=rank.map(k=>{const c=o.c[k];return `<div class="dest"><div class="r"><span style="overflow-wrap:anywhere">${esc(CAT[k])}</span><span>${useKm?num(c.km)+' km':eur(c.eur)}</span></div><i><u style="width:${(useKm?c.km/mk:c.eur/max)*100}%"></u></i><div>${useKm?'':num(c.km)+' km, '}${c.n} ${c.n===1?'Fahrt':'Fahrten'}${c.n&&c.eur?', '+eur(c.eur/c.n)+' je Fahrt':''}${c.km&&c.eur?', '+ct(c.eur/c.km)+' je km':''}</div></div>`}).join('');
+  $('sum').innerHTML=`<span><b>${eur(o.cost)}</b> zusammen</span><span><b>${num(o.km)} km</b> gefahren</span>`+(o.km&&o.cost?`<span><b>${ct(o.cost/o.km)}</b> je km</span>`:'')+(!O.km&&O.pot>.004?`<span>${eur(O.pot)} Autokosten werden mit der ersten Fahrt verteilt.</span>`:'');
 
   const list=[...trips].reverse();
-  $('trips').innerHTML=(all?list:list.slice(0,8)).map(r=>`<li><button data-t="${esc(r.id)}"><span><b>${r.start?'Startstand':esc(CAT[r.cat])}</b><small>${esc(show(r.date))}${r.note?', '+esc(r.note):''}</small></span><span class="v">${r.start?num(r.odo)+' km':'+'+num(r.km)+' km'}</span></button></li>`).join('')||'<li class="empty mute">Noch keine Einträge.</li>';
+  $('trips').innerHTML=(all?list:list.slice(0,8)).map(r=>`<li><button data-t="${esc(r.id)}"><span><b>${r.start?'Startstand':esc(CAT[r.cat])}</b><small>${esc(show(r.date))}${r.note?', '+esc(r.note):''}</small></span><span class="v">${r.start?num(r.odo)+' km':O.c[r.cat]?.rate>0?`${eur(r.km*O.c[r.cat].rate)}<small>${num(r.km)} km</small>`:num(r.km)+' km'}</span></button></li>`).join('')||'<li class="empty mute">Noch keine Einträge.</li>';
   $('more').hidden=list.length<=8;$('more').textContent=all?'Weniger zeigen':`Alle ${list.length} Einträge zeigen`;
   $('csv').hidden=!last;
   const af=costs.find(c=>c.kind==='afa');
   $('afa').textContent=af?'Abschreibung ändern':'Abschreibung berechnen';
-  $('costs').innerHTML=((af?`<li><button data-c="${esc(af.id)}"><span><b>Abschreibung</b><small>${af.mode==='deg'?'degressiv':'linear'}, rechnerischer Wert heute ${eur(worth(af,day(today())))}</small></span><span class="v">${eur(perYear(af))} / Jahr</span></button></li>`:'')+costs.filter(c=>c!==af).sort((a,b)=>(b.every?1:0)-(a.every?1:0)||(b.date||'').localeCompare(a.date||'')||a.name.localeCompare(b.name)).map(c=>`<li><button data-c="${esc(c.id)}"><span><b>${esc(c.name)}</b><small>${c.every?RHY[c.every]+(okDay(c.to)?', bis '+esc(show(c.to)):''):esc(show(c.date))}${CAT[c.cat]?', nur '+esc(CAT[c.cat]):''}</small></span><span class="v">${eur(c.amount)}</span></button></li>`).join(''))||'<li class="empty mute">Noch keine Kosten. Fotografiere eine Tankquittung oder Rechnung.</li>';
+  $('costs').innerHTML=((af?`<li><button data-c="${esc(af.id)}"><span><b>Abschreibung</b><small>${s&&s.price!==null?`gekauft für ${eur(af.price)}, verkauft für ${eur(s.price)}`:`${af.mode==='deg'?'degressiv':'linear'}, rechnerischer Wert heute ${eur(worth(af,day(today())))}`}</small></span><span class="v">${s?eur(O.loss):eur(perYear(af))+' / Jahr'}</span></button></li>`:'')+costs.filter(c=>c!==af).sort((a,b)=>(b.every?1:0)-(a.every?1:0)||(b.date||'').localeCompare(a.date||'')||a.name.localeCompare(b.name)).map(c=>`<li><button data-c="${esc(c.id)}"><span><b>${esc(c.name)}</b><small>${c.every?RHY[c.every]+(okDay(c.to)?', bis '+esc(show(c.to)):''):esc(show(c.date))}${CAT[c.cat]?', nur '+esc(CAT[c.cat]):''}${skipped(c)?', zählt nicht mit: '+skipped(c):''}</small></span><span class="v">${eur(c.amount)}</span></button></li>`).join(''))||'<li class="empty mute">Noch keine Kosten. Fotografiere eine Tankquittung oder Rechnung.</li>';
 
-  backupInfo();
+  backupInfo();renderCosts(O);renderCars();
   const ms=[];
   if(last){const n=new Date(),f=day(trips[0].date);for(let d=new Date(n.getFullYear(),n.getMonth(),1);ms.length<12&&d>=new Date(f.getFullYear(),f.getMonth(),1);d=new Date(d.getFullYear(),d.getMonth()-1,1))ms.push(d)}
   $('mon').hidden=ms.length<2||!costs.length;
   $('monH').innerHTML='<th>Monat</th>'+KEYS.map(k=>`<th>${esc(CAT[k])}</th>`).join('');
-  $('monB').innerHTML=ms.map(d=>{const m=calc(iso(d),iso(new Date(d.getFullYear(),d.getMonth()+1,0)));return `<tr><td>${d.toLocaleDateString('de-DE',{month:'short',year:'numeric'})}</td>${KEYS.map(k=>`<td>${num(m.c[k].eur)} €</td>`).join('')}</tr>`}).join('');
+  $('monB').innerHTML=ms.map(d=>{const m=part(trips,O,iso(d),iso(new Date(d.getFullYear(),d.getMonth()+1,0)));return `<tr><td>${d.toLocaleDateString('de-DE',{month:'short',year:'numeric'})}</td>${KEYS.map(k=>`<td>${num(m.c[k].eur)} €</td>`).join('')}</tr>`}).join('');
 }
+// Einmalige Kosten außerhalb der gezählten Zeit
+const skipped=c=>c.every||c.kind==='afa'||!trips.length?'':c.date<trips[0].date?'vor dem Startstand':sold()&&c.date>sold().date?'nach dem Verkauf':'';
+function renderCosts(o){
+  const s=sold(),ok=o.km&&o.cost;
+  $('priceL').textContent=(s?'Endgültiger Kilometerpreis':'Dein Kilometerpreis')+tag();
+  $('price').textContent=ok?ct(o.cost/o.km):'–';
+  $('basis').textContent=!o.from?'Trag zuerst deinen Startstand ein.':ok?`${eur(o.cost)} auf ${num(o.km)} km ${s?'bis zum Verkauf':'seit '+show(o.from)}`:o.cost?`Bisher ${eur(o.cost)}. Den Preis siehst du ab der ersten Fahrt.`:'Trag Kosten ein, dann siehst du deinen Preis.';
+  const g=[...o.kinds.values()].sort((a,b)=>b.eur-a.eur),max=Math.max(.01,g[0]?.eur||0);
+  $('artBox').hidden=!g.length;$('artSum').textContent=eur(o.cost);
+  $('arts').innerHTML=g.map(k=>`<div class="art"><div class="r"><span style="overflow-wrap:anywhere">${esc(k.name)}</span><span>${eur(k.eur)}</span></div><i><u style="width:${Math.max(0,k.eur/max*100)}%"></u></i><small class="mute">${[o.km?ct(k.eur/o.km)+' je km':'',o.cost>0?Math.round(k.eur/o.cost*100)+' % der Kosten':''].filter(Boolean).join(', ')}</small></div>`).join('');
+  $('endBtn').textContent=s?'Abschluss ansehen':'Auto abschließen';
+  // Verlauf: Preis bis zum jeweiligen Tag. Ganz am Anfang schwankt er zu stark, um etwas auszusagen.
+  pts=[];let cut=false;
+  if(ok&&o.cost>0){const a=day(o.from),D=gap(a,day(o.to)),n=Math.min(24,D);
+    for(let i=1;i<=n;i++){const x=Math.round(D*i/n),d=iso(plus(a,x)),t=total(trips,costs,s,d);if(t.km>=o.km*.1)pts.push({d,x,v:t.cost/t.km});else if(t.km)cut=true}}
+  $('curve').hidden=pts.length<3;
+  hint='Tippe auf die Kurve, um einen Tag zu sehen.'+(cut?' Die ersten Kilometer fehlen, weil der Preis da noch stark schwankt.':'');
+  $('read').textContent=hint;
+  if(pts.length>2)$('chart').setAttribute('aria-label',`Kilometerpreis von ${ct(pts[0].v)} am ${show(pts[0].d)} zu ${ct(pts.at(-1).v)} am ${show(pts.at(-1).d)}`);
+  draw();
+}
+let pts=[],hint='';
+function draw(at=null){
+  const s=$('chart'),w=s.clientWidth;if(!w||pts.length<3)return;
+  const a=pts[0],z=pts.at(-1),top=Math.max(...pts.map(p=>p.v)),X=p=>6+(p.x-a.x)/(z.x-a.x)*(w-12),Y=p=>132-p.v/top*104,m=d=>day(d).toLocaleDateString('de-DE',{day:'numeric',month:'short',year:'numeric'}),p=at??z,free=t=>Math.min(...pts.filter(t).map(Y))-10; // Beschriftung über allen Punkten in ihrer Breite
+  s.innerHTML=`<line x1="0" x2="${w}" y1="132" y2="132" stroke="var(--line)"/>${at?`<line x1="${X(p)}" x2="${X(p)}" y1="14" y2="132" stroke="var(--mute)"/>`:''}<polyline points="${pts.map(p=>X(p)+','+Y(p)).join(' ')}" fill="none" stroke="var(--link)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${X(p)}" cy="${Y(p)}" r="5" fill="var(--link)" stroke="var(--bg)" stroke-width="2"/>${at?'':`<text x="0" y="${free((q,i)=>X(q)<75||X(pts[i-1])<75)}">${ct(a.v)}</text><text x="${w}" y="${free((q,i)=>X(q)>w-75||X(pts[i+1])>w-75)}" text-anchor="end">${ct(z.v)}</text>`}<text x="0" y="152">${m(a.d)}</text><text x="${w}" y="152" text-anchor="end">${m(z.d)}</text>`;
+}
+new ResizeObserver(()=>draw()).observe($('chart'));
+const probe=e=>{
+  const r=$('chart').getBoundingClientRect(),a=pts[0],z=pts.at(-1);if(!a)return;const x=a.x+(e.clientX-r.left-6)/(r.width-12)*(z.x-a.x);
+  const p=pts.reduce((m,q)=>Math.abs(q.x-x)<Math.abs(m.x-x)?q:m);draw(p);$('read').textContent=show(p.d)+': '+ct(p.v)+' je km';
+};
+$('chart').onpointermove=probe;$('chart').onpointerdown=probe;$('chart').onpointerleave=e=>{if(e.pointerType==='mouse'){draw();$('read').textContent=hint}};
+
+/* ---------- Autos ---------- */
+const tag=()=>CK.length>1?': '+CARS[cur].name:'';
+function renderCars(){
+  const l=CK.map(id=>({id,...CARS[id],o:total(tripsOf(id),costsOf(id),CARS[id].sold)})).map(c=>({...c,p:c.o.km&&c.o.cost?c.o.cost/c.o.km:null}));
+  const r=l.filter(c=>c.p!==null).sort((a,b)=>a.p-b.p),max=Math.max(...r.map(c=>c.p),.0001),km=r.reduce((s,c)=>s+c.o.km,0),sum=r.reduce((s,c)=>s+c.o.cost,0);
+  $('cmpT').textContent=!r.length?'Was kostet welches Auto?':r.length<2?r[0].name+' kostet dich '+ct(r[0].p)+' je km':ct(r[0].p)===ct(r[1].p)?'Beide Autos kosten je km gleich viel'.replace('Beide',r.length>2?'Die günstigsten':'Beide'):r[0].name+' ist je km am günstigsten';
+  $('cmp').innerHTML=r.length?r.map(c=>`<div class="dest"><div class="r"><span style="overflow-wrap:anywhere">${esc(c.name)}</span><span>${ct(c.p)}</span></div><i><u style="width:${Math.max(0,c.p/max*100)}%"></u></i><div>${eur(c.o.cost)} auf ${num(c.o.km)} km${c.sold?', endgültig':''}</div></div>`).join('')+(r.length>1?`<div class="tot"><span>Alle Autos</span><span>${eur(sum)}, ${ct(sum/km)} je km</span></div>`:''):'<p style="margin-top:10px">Sobald ein Auto Fahrten und Kosten hat, steht hier sein Kilometerpreis.</p>';
+  $('cars').innerHTML=l.map(c=>`<li class="car"><button data-go="${esc(c.id)}"${c.id===cur?' aria-current="true"':''}><span><b>${esc(c.name)}</b><small>${c.sold?'Verkauft am '+esc(show(c.sold.date)):c.o.from?'Seit '+esc(show(c.o.from)):'Noch ohne Startstand'}${c.id===cur&&l.length>1?', gerade ausgewählt':''}</small></span></button><button class="link" data-ed="${esc(c.id)}" aria-label="${esc(c.name)} ändern">Ändern</button></li>`).join('');
+}
+function showTab(t){
+  tab=t;document.querySelectorAll('[data-page]').forEach(p=>p.hidden=p.dataset.page!==t);
+  document.querySelectorAll('[data-tab]').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  render();scrollTo(0,0);
+}
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)showTab(b.dataset.tab)};
+$('car').onchange=()=>setCar($('car').value);
+let wId='',wSure=false;
+function openCar(id){
+  wId=id||'';wSure=false;const c=CARS[id];$('eCar').textContent='';
+  $('wT').textContent=c?'Auto ändern':'Neues Auto';$('wName').value=c?.name||'';$('wInfo').hidden=!!c;
+  $('wEnd').hidden=!c;$('wEnd').textContent=c?.sold?'Abschluss ansehen':'Auto abschließen';$('wDel').hidden=!c||CK.length<2;$('wDel').textContent='Auto löschen';
+  $('dCar').showModal();if(!c)$('wName').focus();
+}
+$('carAdd').onclick=()=>openCar();
+$('cars').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ed)openCar(b.dataset.ed);else{setCar(b.dataset.go);showTab('kosten')}};
+$('fCar').onsubmit=async e=>{
+  e.preventDefault();const err=t=>{$('eCar').textContent=t},name=$('wName').value.trim();
+  if(!name)return err('Gib dem Auto einen Namen.');
+  if(CK.some(k=>k!==wId&&CARS[k].name.toLowerCase()===name.toLowerCase()))return err('Ein Auto heißt schon so.');
+  try{
+    if(wId){await db.doc('cars/'+wId).update({name});$('dCar').close();toast('Auto gespeichert',null,4000)}
+    else{const r=await db.collection('cars').add({name,pos:Math.max(-1,...CK.map(k=>CARS[k].pos))+1});$('dCar').close();setCar(r.id);showTab('fahrten');toast(name+' angelegt. Trag jetzt den Startstand ein.')}
+  }catch(x){err(why(x))}
+};
+$('wDel').onclick=async()=>{
+  const n=raw.filter(r=>carOf(r)===wId).length,c=costsOf(wId).length;
+  if(!wSure){wSure=true;$('wDel').textContent='Endgültig löschen';$('eCar').textContent=`Das löscht auch ${n} Kilometerstände und ${c} Kostenposten von „${CARS[wId].name}“. Es lässt sich nicht rückgängig machen. Tippe zum Bestätigen auf „Endgültig löschen“.`;return}
+  try{await Lokal.dropCar(wId);$('dCar').close();toast('Auto gelöscht',null,4000)}catch(x){$('eCar').textContent=why(x)}
+};
+$('wEnd').onclick=()=>{$('dCar').close();setCar(wId);openEnd()};
+$('endBtn').onclick=()=>openEnd();
+
+/* ---------- Abschluss ---------- */
+const buy=()=>costs.find(c=>c.kind==='afa');
+function openEnd(){
+  const s=sold(),l=trips.at(-1);$('eEnd').textContent='';
+  $('xT').textContent='Auto abschließen'+tag();$('xOpen').hidden=!s;
+  $('xDate').value=s?.date||today();$('xSum').value=s&&s.price!==null?s.price.toLocaleString('de-DE',{maximumFractionDigits:2}):'';
+  $('xInfo').textContent=l?`Letzter Kilometerstand: ${num(l.odo)} km. Fehlt noch eine Fahrt oder Rechnung, trag sie vorher ein.`:'Dieses Auto hat noch keinen Kilometerstand.';
+  $('xHint').textContent=buy()?'Der Verkaufspreis ersetzt den geschätzten Restwert. Bekommst du nichts mehr, trag 0 ein.':'Ohne Abschreibung zählt kein Wertverlust. Bei Leasing ist das richtig: Lass den Preis leer. Sonst trag zuerst unter „Abschreibung berechnen“ den Kaufpreis ein.';
+  endUI();$('dEnd').showModal();
+}
+const endData=()=>({date:$('xDate').value,price:$('xSum').value.trim()?money($('xSum').value):null});
+function endUI(){
+  const s=endData(),a=buy(),ok=okDay(s.date)&&(!a||s.price!==null);let rows=[],p='–';
+  if(ok){
+    const o=total(trips,costs,s);if(o.km&&o.cost)p=ct(o.cost/o.km);
+    if(a)rows.push(['Kaufpreis',eur(a.price)],[o.from>a.date?'Wertverlust ab dem Startstand':'Echter Wertverlust',eur(o.loss)]);
+    rows.push([a?'Alle übrigen Kosten':'Alle Kosten',eur(o.cost-o.loss)]);if(a)rows.push(['Gesamtkosten',eur(o.cost)]);rows.push(['Gefahren',num(o.km)+' km']);
+  }
+  $('xPrice').textContent=p;$('xRows').hidden=!ok;
+  $('xRows').innerHTML=rows.map(r=>`<li style="display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:9px 0"><span>${r[0]}</span><span class="v">${r[1]}</span></li>`).join('');
+}
+$('fEnd').oninput=()=>{$('eEnd').textContent='';endUI()};
+$('fEnd').onsubmit=async e=>{
+  e.preventDefault();const err=t=>{$('eEnd').textContent=t},s=endData(),a=buy(),l=trips.reduce((m,t)=>t.date>m?t.date:m,'');
+  if(!trips.length)return err('Trag zuerst einen Kilometerstand ein.');
+  if(!okDay(s.date)||s.date>today())return err('Wähle ein Datum, das nicht in der Zukunft liegt.');
+  if(s.date<l)return err('Deine letzte Fahrt war am '+show(l)+'. Der Verkauf kann nicht davor liegen.');
+  if(a&&s.date<a.date)return err('Der Verkauf liegt vor dem Kaufdatum in deiner Abschreibung.');
+  if($('xSum').value.trim()&&s.price===null)return err('Gib den Verkaufspreis als Zahl ein, zum Beispiel 900.');
+  if(a&&s.price===null)return err('Gib den Verkaufspreis ein, notfalls 0.');
+  if(!a)s.price=null;
+  try{await db.doc('cars/'+cur).update({sold:s});$('dEnd').close();showTab('kosten');toast('Auto abgeschlossen',null,4000)}catch(x){err(why(x))}
+};
+$('xOpen').onclick=async()=>{try{await db.doc('cars/'+cur).update({sold:null});$('dEnd').close();toast('Abschluss aufgehoben',null,4000)}catch(x){$('eEnd').textContent=why(x)}};
+
 let tt;
 function toast(text,undo,ms=8000){
   clearTimeout(tt);const b=$('toast').querySelector('button');
@@ -302,7 +499,7 @@ function openTrip(row){
   edit=row||null;photo=null;shotFile=null;offer([]);touched=!!row;$('eTrip').textContent='';$('split').open=false;$('part').value='';
   $('odo').value=row?num(row.odo):'';$('day').value=row?row.date:today();$('note').value=row?.note||'';
   const start=row?row.start:!trips.length;
-  $('tT').textContent=start?'Startstand':row?'Fahrt ändern':'Neue Fahrt';
+  $('tT').textContent=(start?'Startstand':row?'Fahrt ändern':'Neue Fahrt')+tag();
   $('catBox').hidden=start;$('saveStart').hidden=!start;$('split').hidden=!!row||start;$('delTrip').hidden=!row;
   $('catL').textContent=row?'Kategorie antippen speichert die Änderung.':'Wofür? Antippen speichert die Fahrt.';
   document.querySelectorAll('.cats button').forEach(b=>b.setAttribute('aria-pressed',!!row&&b.value===row.cat));
@@ -369,6 +566,7 @@ $('fTrip').onsubmit=async e=>{
   const o=stand(),d=$('day').value,oth=others();
   if(o===null)return err('Gib den Kilometerstand als ganze Zahl ein.');
   if(!okDay(d)||d>today())return err('Wähle ein Datum, das nicht in der Zukunft liegt.');
+  if(sold()&&d>sold().date)return err('Das Auto ist seit '+show(sold().date)+' verkauft. Wähle ein früheres Datum.');
   if(oth.some(t=>t.odo===o))return err('Diesen Kilometerstand hast du schon eingetragen.');
   if(start&&oth.length&&o>oth[0].odo)return err('Der Startstand muss unter der ersten Fahrt liegen.');
   if(!start&&oth.length&&o<oth[0].odo)return err('Der Stand liegt unter deinem Startstand von '+num(oth[0].odo)+' km.');
@@ -377,14 +575,14 @@ $('fTrip').onsubmit=async e=>{
   if(!start&&!edit&&$('split').open&&$('part').value.trim()){
     const p=int($('part').value);
     if(!p||p>=km)return err('Diese Fahrt muss kürzer sein als die '+num(km)+' km seit dem letzten Stand.');
-    extra={odo:o-p,date:d,note:'Nachgetragen',cat:$('rest').value};km=p;
+    extra={odo:o-p,date:d,note:'Nachgetragen',cat:$('rest').value,car:cur};km=p;
   }
   const btns=$('fTrip').querySelectorAll('button');btns.forEach(b=>b.disabled=true);
   const blob=photo,was=edit;
   try{
     if(extra)await db.collection('trips').add(extra);
     let id=was?.id;
-    if(was)await db.doc('trips/'+id).update(body);else id=(await db.collection('trips').add(body)).id;
+    if(was)await db.doc('trips/'+id).update(body);else id=(await db.collection('trips').add({...body,car:cur})).id;
     ctl?.abort();$('dTrip').close();
     toast(start?'Startstand gespeichert':was?'Änderung gespeichert':`${num(km)} km ${CAT[cat]} gespeichert`,null,4000);
     attach('trips',id,blob);
@@ -446,7 +644,7 @@ $('fCost').addEventListener('input',e=>{mine.add(e.target.id);dup()});
 
 /* ---------- Abschreibung ---------- */
 let aEdit=null;
-const readAfa=()=>({kind:'afa',name:'Abschreibung',amount:0,every:0,cat:'',price:money($('aP').value),rest:money($('aR').value),years:+$('aY').value.trim().replace(',','.')||0,date:$('aD').value,mode:$('aM').value});
+const readAfa=()=>({kind:'afa',car:cur,name:'Abschreibung',amount:0,every:0,cat:'',price:money($('aP').value),rest:money($('aR').value),years:+$('aY').value.trim().replace(',','.')||0,date:$('aD').value,mode:$('aM').value});
 function afaUI(){
   const c=readAfa(),ok=c.rest!==null&&okAfa(c);$('aRes').hidden=!ok;if(!ok)return;
   const y=perYear(c),w=worth(c,day(today()));
@@ -470,7 +668,7 @@ $('fAfa').onsubmit=async e=>{
   if(c.rest>=c.price)return err('Der Restwert muss unter dem Kaufpreis liegen.');
   if(!okAfa(c))return err('Degressiv braucht einen Restwert über 0. Nimm sonst linear.');
   const btn=$('fAfa').querySelector('.pri');btn.disabled=true;
-  try{await db.doc('costs/'+(aEdit?.id||'abschreibung')).set(c);$('dAfa').close();toast('Abschreibung gespeichert',null,4000)}catch(x){err(why(x))}
+  try{await db.doc('costs/'+(aEdit?.id||'abschreibung-'+cur)).set(c);$('dAfa').close();toast('Abschreibung gespeichert',null,4000)}catch(x){err(why(x))}
   btn.disabled=false;
 };
 $('delAfa').onclick=()=>{const c=aEdit;$('dAfa').close();remove('costs',c,'Abschreibung gelöscht')};
@@ -480,7 +678,7 @@ function costUI(){
   $('cHint').textContent=n?'Ändert sich der Betrag, setze hier „Gilt bis“ und leg einen neuen Posten an.':'Zählt voll an diesem Tag. Was mehrere Jahre hält, zum Beispiel Reifen, trägst du besser als jährlichen Anteil ein.';dup();
 }
 function openCost(c){
-  cEdit=c||null;photo=null;mine.clear();say('');stored(c?.photo,'cPic');$('eCost').textContent='';$('cT').textContent=c?'Kosten ändern':'Kosten eintragen';
+  cEdit=c||null;photo=null;mine.clear();say('');stored(c?.photo,'cPic');$('eCost').textContent='';$('cT').textContent=(c?'Kosten ändern':'Kosten eintragen')+tag();
   $('chips').hidden=!!c;$('delCost').hidden=!c;
   $('cName').value=c?.name||'';$('cSum').value=c?c.amount.toFixed(2).replace('.',','):'';$('cRhy').value=String(c?.every||0);
   $('cDate').value=c?.date||today();$('cFrom').value=c?.from||'';$('cTo').value=c?.to||'';$('cCat').value=CAT[c?.cat]?c.cat:'';
@@ -495,7 +693,7 @@ $('fCost').onsubmit=async e=>{
   const name=$('cName').value.trim(),amount=money($('cSum').value),every=+$('cRhy').value;
   if(!name)return err('Gib eine Bezeichnung ein.');
   if(!amount)return err('Gib einen Betrag größer als 0 ein, zum Beispiel 62,40.');
-  const b={name,amount,every,cat:$('cCat').value,date:every?'':$('cDate').value,from:every?$('cFrom').value:'',to:every?$('cTo').value:''};
+  const b={car:cur,name,amount,every,cat:$('cCat').value,date:every?'':$('cDate').value,from:every?$('cFrom').value:'',to:every?$('cTo').value:''};
   if(!every&&!okDay(b.date))return err('Wähle ein Datum.');
   if(b.from&&b.to&&b.from>b.to)return err('„Gilt bis“ liegt vor „Gilt ab“.');
   const btn=e.submitter||$('fCost').querySelector('.pri');btn.disabled=true;
@@ -503,8 +701,8 @@ $('fCost').onsubmit=async e=>{
     const blob=photo;let id=cEdit?.id;
     if(cEdit){if(cEdit.photo)b.photo=cEdit.photo;await db.doc('costs/'+id).set(b)}else id=(await db.collection('costs').add(b)).id;
     $('dCost').close();attach('costs',id,blob);
-    const f=trips[0]?.date;
-    toast(!every&&f&&b.date<f?'Gespeichert, zählt aber nicht mit: Das Datum liegt vor deinem Startstand.':'Kosten gespeichert',null,!every&&f&&b.date<f?8000:4000);
+    const no=skipped(b);
+    toast(no?`Gespeichert, zählt aber nicht mit: Das Datum liegt ${no}.`:'Kosten gespeichert',null,no?8000:4000);
   }catch(x){err(why(x))}
   btn.disabled=false;
 };
@@ -514,7 +712,8 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('di
 /* ---------- Export, Zeitraum ---------- */
 $('csv').onclick=async()=>{
   const q=s=>{s=String(s??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
-  const rows=[['Datum','Kategorie','Kilometerstand','Kilometer','Notiz'],...trips.map(t=>[t.date,t.start?'Startstand':CAT[t.cat],t.odo,t.km,t.note])];
+  const o=total(trips,costs,sold());
+  const rows=[['Auto','Datum','Kategorie','Kilometerstand','Kilometer','Kosten in Euro','Notiz'],...trips.map(t=>[CARS[cur].name,t.date,t.start?'Startstand':CAT[t.cat],t.odo,t.km,t.start?'':(t.km*(o.c[t.cat]?.rate||0)).toFixed(2).replace('.',','),t.note])];
   Lokal.save('fahrten.csv',new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv'}));
 };
 try{const p=localStorage.getItem('per');if(p&&[...$('per').options].some(o=>o.value===p))$('per').value=p}catch{}
@@ -522,14 +721,14 @@ $('per').onchange=()=>{try{localStorage.setItem('per',$('per').value)}catch{}ren
 
 /* ---------- Kategorien ---------- */
 const TIPS=['Arbeit','Privat','Einkaufen','Sport','Familie','Schule / Kita','Hobby','Ehrenamt','Kunden','Urlaub'];
-let raw=[],draft=[],firstRun=false;
+let draft=[],firstRun=false;
 function showCats(){
   const opt=(p='')=>KEYS.map(k=>`<option value="${esc(k)}">${p}${esc(CAT[k])}</option>`).join('');
   $('cats').innerHTML=KEYS.map(k=>`<button value="${esc(k)}">${esc(CAT[k])}</button>`).join('');
   $('rest').innerHTML=opt();$('cCat').innerHTML='<option value="">Allen, nach Kilometern</option>'+opt('Nur ');
   $('catText').textContent=KEYS.map(k=>CAT[k]).join(', ')||'Noch keine festgelegt.';
 }
-const usedBy=id=>trips.filter(t=>!t.start&&t.cat===id).length+costs.filter(c=>c.cat===id).length;
+const usedBy=id=>CK.flatMap(tripsOf).filter(t=>!t.start&&t.cat===id).length+rawC.filter(c=>c.cat===id).length;
 function drawCats(focus){
   const keep=draft.filter(d=>!d.del);
   $('kList').innerHTML=draft.map((d,i)=>d.del?`<div class="crow"><p>„${esc(CAT[d.id])}“ wird gelöscht. ${d.n===1?'Ein Eintrag wechselt':d.n+' Einträge wechseln'} zu:</p><select data-to="${i}" aria-label="Neue Kategorie">${keep.map(k=>`<option value="${esc(k.id)}"${k.id===d.to?' selected':''}>${esc(k.name.trim()||'(ohne Namen)')}</option>`).join('')}</select><button type="button" data-back="${i}">Behalten</button></div>`:`<div class="crow"><input data-n="${i}" maxlength="24" autocomplete="off" aria-label="Name der Kategorie" value="${esc(d.name)}"><button type="button" data-del="${i}"${keep.length<2?' disabled':''}>Löschen</button></div>`).join('');
@@ -571,14 +770,15 @@ $('fCats').onsubmit=async e=>{
 $('kImp').onclick=()=>$('impFile').click();
 // Ohne Kategorien: ältere Daten bekommen die drei bisherigen, sonst startet die Einrichtung
 async function setup(){
-  if(!KEYS.length&&(raw.length||costs.some(c=>c.cat)))await Lokal.saveCats(Lokal.OLD,{});
+  await Lokal.fixCars();
+  if(!KEYS.length&&(raw.length||rawC.some(c=>c.cat)))await Lokal.saveCats(Lokal.OLD,{});
   if(!KEYS.length){if(!$('dCats').open)openCats(true)}else if(firstRun){firstRun=false;$('dCats').close()}
 }
 
 /* ---------- Sicherung ---------- */
 const memo=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 function backupInfo(){
-  const d=memo('sicher'),n=okDay(d)?gap(day(d),day(today())):null,has=trips.length||costs.length;
+  const d=memo('sicher'),n=okDay(d)?gap(day(d),day(today())):null,has=raw.length||rawC.length;
   $('bakText').textContent=!has?'Hier kannst du eine Sicherung einspielen, zum Beispiel nach einem Handywechsel.':n===null?'Noch keine Sicherung. Deine Einträge gibt es nur auf diesem Gerät.':'Letzte Sicherung: '+(n<1?'heute':n===1?'gestern':'vor '+n+' Tagen')+(n>30?'. Zeit für eine neue.':'.');
   $('bak').disabled=!has;
 }
@@ -593,8 +793,8 @@ $('imp').onclick=()=>$('impFile').click();
 $('impFile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f||!ready)return;
   try{imp=Lokal.readBackup(await f.text())}catch(x){toast(x.message);return}
-  const t=Object.keys(imp.trips).length,c=Object.keys(imp.costs).length;
-  $('impText').textContent=`Die Sicherung enthält ${t} Kilometerstände und ${c} Kostenposten.`+(trips.length||costs.length?` Sie ersetzt alles, was jetzt in der App steht (${trips.length} Kilometerstände, ${costs.length} Kostenposten). Das lässt sich nicht rückgängig machen.`:'');
+  const t=Object.keys(imp.trips).length,c=Object.keys(imp.costs).length,w=Object.values(imp.cars).map(x=>x.name.trim());
+  $('impText').textContent=`Die Sicherung enthält ${t} Kilometerstände und ${c} Kostenposten${w.length>1?' für '+w.join(', '):''}.`+(raw.length||rawC.length||CK.length>1?` Sie ersetzt alles, was jetzt in der App steht (${CK.length} ${CK.length===1?'Auto':'Autos'}, ${raw.length} Kilometerstände, ${rawC.length} Kostenposten). Das lässt sich nicht rückgängig machen.`:'');
   $('dImp').showModal();
 };
 $('impGo').onclick=async()=>{
@@ -611,16 +811,20 @@ $('inst').onclick=()=>{ask?.prompt();ask=null;$('inst').hidden=true};
 
 /* ---------- Start ---------- */
 async function boot(){
-  const btns=['cam','gal','man','bill','billGal','addCost','afa','catEd'];
+  const btns=['cam','gal','man','bill','billGal','addCost','afa','catEd','carAdd','endBtn'];
   try{await Lokal.open()}catch{$('standText').textContent='Der Speicher ist nicht verfügbar.';$('state').textContent='Öffne die App nicht im Inkognito-Modus und prüfe, ob auf dem Handy noch Platz ist.';return}
+  cur=memo('auto')||'';
+  await db.collection('cars').listen(r=>{
+    CARS=Object.create(null);r.sort((a,b)=>a.data.pos-b.data.pos).forEach(d=>CARS[d.id]=d.data);CK=r.map(d=>d.id);sync();
+  });
   await db.collection('cats').listen(r=>{
     CAT=Object.create(null);r.sort((a,b)=>a.data.pos-b.data.pos).forEach(d=>CAT[d.id]=d.data.name);KEYS=r.map(d=>d.id);
-    showCats();trips=derive(raw);render();
+    showCats();sync();
   });
-  await db.collection('trips').listen(r=>{raw=r.map(d=>({...d.data,id:d.id}));trips=derive(raw);render()});
-  await db.collection('costs').listen(r=>{costs=r.map(d=>({...d.data,id:d.id})).filter(c=>c.kind==='afa'?okAfa(c):Number.isFinite(c.amount)&&(RHY[c.every]&&c.every||okDay(c.date))).map(c=>({...c,name:String(c.name||'Kosten'),every:RHY[c.every]?c.every:0}));render()});
+  await db.collection('trips').listen(r=>{raw=r.map(d=>({...d.data,id:d.id}));sync()});
+  await db.collection('costs').listen(r=>{rawC=r.map(d=>({...d.data,id:d.id})).filter(c=>c.kind==='afa'?okAfa(c):Number.isFinite(c.amount)&&(RHY[c.every]&&c.every||okDay(c.date))).map(c=>({...c,name:String(c.name||'Kosten'),every:RHY[c.every]?c.every:0}));sync()});
   await setup();ready=true;btns.forEach(i=>$(i).disabled=false);render();
-  assets.purge(new Set([...trips,...costs].map(r=>r.photo).filter(Boolean))).catch(()=>{});
+  assets.purge(new Set([...raw,...rawC].map(r=>r.photo).filter(Boolean))).catch(()=>{});
 }
 boot().catch(()=>{$('state').textContent='Deine Daten lassen sich nicht laden. Schließ die App und öffne sie neu.'});
 navigator.serviceWorker?.register('sw.js').catch(()=>{});

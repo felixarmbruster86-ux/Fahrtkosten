@@ -1,6 +1,7 @@
 // Speicher (IndexedDB), Sicherung und Texterkennung. Alles läuft auf dem Gerät.
 const Lokal=(()=>{
-  const STORES=['cats','trips','costs','photos'];
+  const STORES=['cats','cars','trips','costs','photos'],SHOWN=STORES.slice(0,4);
+  const CAR1='auto1',car1=()=>({[CAR1]:{name:'Mein Auto',pos:0}}); // Auto für Daten aus der Zeit mit nur einem Auto
   // Kategorien der ersten Version, für ältere Daten und Sicherungen
   const OLD=[{id:'arbeit',name:'Arbeit'},{id:'fussball',name:'Fußball'},{id:'privat',name:'Privat'}];
   const catRows=l=>Object.fromEntries(l.map((c,pos)=>[c.id,{name:c.name,pos}]));
@@ -10,7 +11,7 @@ const Lokal=(()=>{
   const newId=()=>[...crypto.getRandomValues(new Uint8Array(10))].map(b=>b.toString(16).padStart(2,'0')).join('');
 
   async function open(){
-    const r=indexedDB.open('fahrtenkosten',2);
+    const r=indexedDB.open('fahrtenkosten',3);
     r.onupgradeneeded=()=>STORES.forEach(s=>{if(!r.result.objectStoreNames.contains(s))r.result.createObjectStore(s)});
     idb=await ask(r);
     idb.onversionchange=()=>idb.close();
@@ -53,6 +54,22 @@ const Lokal=(()=>{
     await d;for(const n of['cats','trips','costs'])await fire(n);
   }
 
+  // Sorgt für mindestens ein Auto und ordnet Einträge ohne gültiges Auto dem ersten zu
+  async function fixCars(){
+    const cars=(await all('cars')).sort((a,b)=>a.data.pos-b.data.pos),ok=new Set(cars.map(c=>c.id)),first=cars[0]?.id||CAR1;let hit=!cars.length;
+    const tx=idb.transaction(['cars','trips','costs'],'readwrite'),d=done(tx);
+    if(!cars.length){tx.objectStore('cars').put(car1()[CAR1],CAR1);ok.add(CAR1)}
+    for(const n of['trips','costs'])tx.objectStore(n).openCursor().onsuccess=e=>{
+      const c=e.target.result;if(!c)return;if(!ok.has(c.value.car)){hit=true;c.update({...c.value,car:first})}c.continue()};
+    await d;if(hit)for(const n of['cars','trips','costs'])await fire(n);
+  }
+  // Löscht ein Auto mit allen Fahrten und Kosten in einem Schritt. Die Fotos räumt der nächste Start weg.
+  async function dropCar(id){
+    const tx=idb.transaction(['cars','trips','costs'],'readwrite'),d=done(tx);tx.objectStore('cars').delete(id);
+    for(const n of['trips','costs'])tx.objectStore(n).openCursor().onsuccess=e=>{const c=e.target.result;if(!c)return;if(c.value.car===id)c.delete();c.continue()};
+    await d;for(const n of['cars','trips','costs'])await fire(n);
+  }
+
   /* ---------- Dateien ---------- */
   function save(name,blob){
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
@@ -62,7 +79,7 @@ const Lokal=(()=>{
   async function backup(){
     const obj=rows=>JSON.stringify(Object.fromEntries(rows.map(r=>[r.id,r.data])));
     const trips=await all('trips'),costs=await all('costs'),used=new Set([...trips,...costs].map(r=>r.data.photo).filter(Boolean));
-    const parts=['{"app":"fahrtenkosten","version":1,"created":"'+new Date().toISOString()+'","cats":',obj(await all('cats')),',"trips":',obj(trips),',"costs":',obj(costs),',"photos":{'];
+    const parts=['{"app":"fahrtenkosten","version":2,"created":"'+new Date().toISOString()+'","cats":',obj(await all('cats')),',"cars":',obj(await all('cars')),',"trips":',obj(trips),',"costs":',obj(costs),',"photos":{'];
     let first=true;
     for(const id of used){const b=await assets.get(id);if(!b)continue;parts.push((first?'':',')+JSON.stringify(id)+':'+JSON.stringify(await toUrl(b)));first=false}
     parts.push('}}');
@@ -71,7 +88,7 @@ const Lokal=(()=>{
   const isObj=o=>o&&typeof o==='object'&&!Array.isArray(o);
   function readBackup(text){
     let d;try{d=JSON.parse(text)}catch{throw new Error('Das ist keine lesbare Sicherung.')}
-    if(!isObj(d)||d.app!=='fahrtenkosten'||d.version!==1||!isObj(d.trips)||!isObj(d.costs))throw new Error('Das ist keine Sicherung dieser App.');
+    if(!isObj(d)||d.app!=='fahrtenkosten'||![1,2].includes(d.version)||!isObj(d.trips)||!isObj(d.costs))throw new Error('Das ist keine Sicherung dieser App.');
     if(![...Object.values(d.trips),...Object.values(d.costs)].every(isObj))throw new Error('Die Sicherung ist beschädigt.');
     const photos={};
     for(const[id,u]of Object.entries(d.photos||{})){
@@ -84,13 +101,19 @@ const Lokal=(()=>{
       if(!isObj(d.cats)||!Object.entries(d.cats).every(([id,c])=>/^[\w-]{1,40}$/.test(id)&&isObj(c)&&typeof c.name==='string'&&c.name.trim()))throw new Error('Die Sicherung ist beschädigt.');
       const l=Object.entries(d.cats).sort((a,b)=>a[1].pos-b[1].pos).map(([id,c])=>({id,name:c.name.trim().slice(0,24)}));if(l.length)cats=catRows(l);
     }else if([...Object.values(d.trips),...Object.values(d.costs)].some(r=>r.cat))cats=catRows(OLD);
-    return{cats,trips:d.trips,costs:d.costs,photos,created:d.created};
+    let cars=car1();
+    if(d.cars!==undefined){
+      const good=([id,c])=>/^[\w-]{1,40}$/.test(id)&&isObj(c)&&typeof c.name==='string'&&c.name.trim()&&Number.isFinite(c.pos)&&(!c.sold||isObj(c.sold)&&/^\d{4}-\d\d-\d\d$/.test(c.sold.date)&&(c.sold.price===null||c.sold.price>=0));
+      if(!isObj(d.cars)||!Object.entries(d.cars).every(good))throw new Error('Die Sicherung ist beschädigt.');
+      if(Object.keys(d.cars).length)cars=d.cars;
+    }
+    return{cats,cars,trips:d.trips,costs:d.costs,photos,created:d.created};
   }
   // Ersetzt alles in einem Schritt: entweder vollständig oder gar nicht
   async function restore(b){
     const tx=idb.transaction(STORES,'readwrite'),d=done(tx);
     for(const n of STORES){if(!b[n])continue;const s=tx.objectStore(n);s.clear();for(const[id,v]of Object.entries(b[n]))s.put(v,id)}
-    await d;for(const n of['cats','trips','costs'])await fire(n);
+    await d;for(const n of SHOWN)await fire(n);await fixCars();
   }
 
   /* ---------- Texterkennung ---------- */
@@ -122,7 +145,8 @@ const Lokal=(()=>{
       const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);if(blur)g.filter='blur('+blur+'px)';g.drawImage(im,x,y,w,h,0,0,c.width,c.height);g.filter='none';
       const d=g.getImageData(0,0,c.width,c.height),p=d.data,hist=new Uint32Array(256),n=p.length/4;let sum=0;
       for(let i=0;i<p.length;i+=4){const v=(p[i]*77+p[i+1]*150+p[i+2]*29)>>8;p[i]=v;hist[v]++;sum+=v}
-      let lo=0,hi=255,a=0;while(lo<254&&(a+=hist[lo])<n*.01)lo++;a=0;while(hi>lo+1&&(a+=hist[hi])<n*.01)hi--;
+      let lo,hi;const edge=q=>{let a=0;lo=0;hi=255;while(lo<254&&(a+=hist[lo])<n*q)lo++;a=0;while(hi>lo+1&&(a+=hist[hi])<n*q)hi--};
+      edge(.01);if(hi-lo<80)edge(.0003); // fast nur Hintergrund: sonst würde Rauschen statt Schrift verstärkt
       const inv=(sum/n<115)!==flip;
       for(let i=0;i<p.length;i+=4){let v=Math.max(0,Math.min(255,(p[i]-lo)*255/(hi-lo)));if(inv)v=255-v;p[i]=p[i+1]=p[i+2]=v}
       g.putImageData(d,0,0);return c;
@@ -226,5 +250,5 @@ const Lokal=(()=>{
     const o=document.createElement('canvas'),q=a%180!==0;o.width=q?c.height:c.width;o.height=q?c.width:c.height;
     const g=o.getContext('2d');g.translate(o.width/2,o.height/2);g.rotate(a*Math.PI/180);g.drawImage(c,-c.width/2,-c.height/2);return o;
   }
-  return{open,OLD,newId,saveCats,db,assets,save,backup,readBackup,restore,odo,odoAt,warm,loaded,bill,pickOdo,parseBill};
+  return{open,OLD,newId,saveCats,fixCars,dropCar,db,assets,save,backup,readBackup,restore,odo,odoAt,warm,loaded,bill,pickOdo,parseBill};
 })();
