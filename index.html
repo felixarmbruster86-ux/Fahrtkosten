@@ -45,6 +45,8 @@ header .in{display:grid;gap:16px}
 .dest .r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:800;font-size:clamp(23px,4vw,30px);line-height:1.15}
 .dest i{display:block;height:12px;background:#11111124;border-radius:0 4px 4px 0;margin:3px 0 4px}
 .dest i u{display:block;height:100%;background:#111;border-radius:0 4px 4px 0}
+.dest .r2{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 14px;font-weight:800;font-size:18px;line-height:1.35}.dest .r2 span+span{margin-left:auto}
+.dest .r span:last-child{flex:none;font-variant-numeric:tabular-nums}
 .sum{display:flex;flex-wrap:wrap;gap:4px 28px;border-top:3px solid #111;margin-top:18px;padding-top:12px}
 .sum b{font-size:20px}
 
@@ -107,7 +109,7 @@ li.car{display:flex;gap:14px;align-items:center;border-top:1px solid var(--line)
 
 <main>
 <div data-page="fahrten">
-<div class="in"><section class="sign" aria-label="Kosten je Kategorie"><div>
+<div class="in"><section class="sign" aria-label="Kilometer und Kosten je Kategorie"><div>
   <div class="top"><h2 id="find">Was kostet dich welche Strecke?</h2>
   <select id="per" aria-label="Zeitraum"><option value="all">Gesamt</option><option value="m0">Dieser Monat</option><option value="m1">Letzter Monat</option><option value="y0">Dieses Jahr</option><option value="y1">Letztes Jahr</option></select></div>
   <div id="dest"></div><div class="sum" id="sum"></div>
@@ -319,6 +321,13 @@ function part(T,o,a,b,whole){
   for(const k of KEYS){if(whole&&!o.c[k].km)r.c[k].eur+=o.c[k].own;r.cost+=r.c[k].eur}
   return r;
 }
+// Anteile an den Kilometern in ganzen Prozent, zusammen immer 100
+function shares(o){
+  const x=KEYS.map(k=>{const v=o.km?o.c[k].km/o.km*100:0;return{k,n:Math.floor(v),f:v%1}});
+  let rest=o.km?100-x.reduce((s,e)=>s+e.n,0):0;
+  for(const e of [...x].sort((a,b)=>b.f-a.f))if(rest-->0)e.n++;
+  return Object.fromEntries(x.map(e=>[e.k,e.n]));
+}
 function span(p){
   const n=new Date(),y=n.getFullYear(),m=n.getMonth();
   if(p==='m0')return[iso(new Date(y,m,1)),iso(new Date(y,m+1,0))];
@@ -337,10 +346,11 @@ function render(){
   $('stand').innerHTML=last?[...String(last.odo)].map(d=>`<b>${d}</b>`).join('')+'<span>km</span>':'';
   $('standText').textContent=s?'Verkauft am '+show(s.date)+'. Das Auto ist abgeschlossen.':last?'Letzter Stand, '+show(last.date):'Fotografiere jetzt deinen Tacho. Das wird dein Startstand, ab dann zählt jede Fahrt.';
   const o=part(trips,O,...span(per),per==='all'),rank=[...KEYS].sort((a,b)=>o.c[b].eur-o.c[a].eur||o.c[b].km-o.c[a].km),t=o.c[rank[0]];
-  const max=Math.max(0,...KEYS.map(k=>o.c[k].eur)),useKm=!max,mk=Math.max(1,...KEYS.map(k=>o.c[k].km));
+  const max=Math.max(0,...KEYS.map(k=>o.c[k].eur)),pct=shares(o);
   $('find').textContent=!last?'Was kostet dich welche Strecke?':max?(!rank[1]?CAT[rank[0]]+' kostet dich '+eur(t.eur):t.eur-o.c[rank[1]].eur<.005?'Die Kosten liegen gleichauf':CAT[rank[0]]+' kostet dich am meisten'):o.km?'Trag Kosten ein, dann siehst du Euro':'Noch keine Fahrten im Zeitraum';
-  $('dest').innerHTML=rank.map(k=>{const c=o.c[k];return `<div class="dest"><div class="r"><span style="overflow-wrap:anywhere">${esc(CAT[k])}</span><span>${useKm?num(c.km)+' km':eur(c.eur)}</span></div><i><u style="width:${(useKm?c.km/mk:c.eur/max)*100}%"></u></i><div>${useKm?'':num(c.km)+' km, '}${c.n} ${c.n===1?'Fahrt':'Fahrten'}${c.n&&c.eur?', '+eur(c.eur/c.n)+' je Fahrt':''}${c.km&&c.eur?', '+ct(c.eur/c.km)+' je km':''}</div></div>`}).join('');
-  $('sum').innerHTML=`<span><b>${eur(o.cost)}</b> zusammen</span><span><b>${num(o.km)} km</b> gefahren</span>`+(o.km&&o.cost?`<span><b>${ct(o.cost/o.km)}</b> je km</span>`:'')+(!O.km&&O.pot>.004?`<span>${eur(O.pot)} Autokosten werden mit der ersten Fahrt verteilt.</span>`:'');
+  // Balken und Reihenfolge zeigen die Kilometer, die Überschrift die Kosten
+  $('dest').innerHTML=[...KEYS].sort((a,b)=>o.c[b].km-o.c[a].km||o.c[b].eur-o.c[a].eur).map(k=>{const c=o.c[k];return `<div class="dest"><div class="r"><span style="overflow-wrap:anywhere">${esc(CAT[k])}</span><span>${num(c.km)} km</span></div><i><u style="width:${o.km?c.km/o.km*100:0}%"></u></i><div class="r2"><span>${o.km?(c.km&&!pct[k]?'unter 1':pct[k])+' % der Kilometer':''}</span>${max?`<span>${eur(c.eur)}</span>`:''}</div><div>${c.n} ${c.n===1?'Fahrt':'Fahrten'}${c.n&&c.eur?', '+eur(c.eur/c.n)+' je Fahrt':''}${c.km&&c.eur?', '+ct(c.eur/c.km)+' je km':''}</div></div>`}).join('');
+  $('sum').innerHTML=`<span><b>${num(o.km)} km</b> insgesamt</span><span><b>${eur(o.cost)}</b> zusammen</span>`+(o.km&&o.cost?`<span><b>${ct(o.cost/o.km)}</b> je km</span>`:'')+(!O.km&&O.pot>.004?`<span>${eur(O.pot)} Autokosten werden mit der ersten Fahrt verteilt.</span>`:'');
 
   const list=[...trips].reverse();
   $('trips').innerHTML=(all?list:list.slice(0,8)).map(r=>`<li><button data-t="${esc(r.id)}"><span><b>${r.start?'Startstand':esc(CAT[r.cat])}</b><small>${esc(show(r.date))}${r.note?', '+esc(r.note):''}</small></span><span class="v">${r.start?num(r.odo)+' km':O.c[r.cat]?.rate>0?`${eur(r.km*O.c[r.cat].rate)}<small>${num(r.km)} km</small>`:num(r.km)+' km'}</span></button></li>`).join('')||'<li class="empty mute">Noch keine Einträge.</li>';
