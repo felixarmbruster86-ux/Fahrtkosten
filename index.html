@@ -92,6 +92,7 @@ nav button[aria-current=page]{border-top-color:var(--link);color:var(--ink);font
 #chart{display:block;width:100%;height:160px;touch-action:pan-y;cursor:crosshair}#chart text{fill:var(--mute);font-size:13px}
 li .v{text-align:end}li .v small{font-weight:400}
 li.car{display:flex;gap:14px;align-items:center;border-top:1px solid var(--line)}li.car button{border:0}li.car .link{width:auto;flex:none;font-weight:600}
+#safe>div{border:2px solid var(--red);border-radius:12px;padding:14px 16px;margin-top:24px}#safe p{margin-bottom:10px}#safe button{width:100%}
 </style>
 </head>
 <body>
@@ -115,6 +116,7 @@ li.car{display:flex;gap:14px;align-items:center;border-top:1px solid var(--line)
   <div id="dest"></div><div class="sum" id="sum"></div>
 </div></section></div>
 
+<section class="in" id="safe" aria-label="Datensicherung" hidden><div><p id="safeText"></p><button class="pri" id="safeGo"></button></div></section>
 <div class="in cols">
   <section><div class="head"><h2>Fahrten</h2><button class="link" id="csv" hidden>Als CSV sichern</button></div><ul id="trips"></ul><button class="link" id="more" hidden>Alle Fahrten zeigen</button></section>
 <section id="mon" hidden><h2 style="margin-bottom:10px">Kosten je Monat</h2><div class="scroll"><table><thead><tr id="monH"></tr></thead><tbody id="monB"></tbody></table></div></section>
@@ -138,7 +140,7 @@ li.car{display:flex;gap:14px;align-items:center;border-top:1px solid var(--line)
 <div class="in"><section class="sign" aria-label="Autos im Vergleich"><div><h2 id="cmpT" style="font-size:clamp(25px,4.5vw,36px)"></h2><div id="cmp"></div></div></section></div>
 <section class="in" style="padding-block:40px"><div class="head"><h2>Autos</h2><button class="link" id="carAdd" disabled>Auto hinzufügen</button></div><ul id="cars"></ul></section>
 <section class="in" style="padding-bottom:40px"><div class="head"><h2>Kategorien</h2><button class="link" id="catEd" disabled>Ändern</button></div><p class="mute" id="catText"></p></section>
-<section class="in" style="padding-bottom:48px"><h2 style="margin-bottom:6px">Daten sichern</h2><p class="mute" id="bakText" style="margin-bottom:12px"></p><div class="acts"><button id="bak" disabled>Sicherung speichern</button><button id="imp">Sicherung einspielen</button></div><input type="file" id="impFile" accept=".json,application/json" hidden></section>
+<section class="in" style="padding-bottom:48px"><h2 style="margin-bottom:6px">Daten sichern</h2><p class="mute" id="bakText" style="margin-bottom:12px"></p><div class="acts"><button class="pri" id="autoGo" hidden></button><button id="bak" disabled>Sicherung speichern</button><button id="imp">Sicherung einspielen</button></div><input type="file" id="impFile" accept=".json,application/json" hidden></section>
 </div>
 </main>
 <nav aria-label="Bereiche"><div><button data-tab="fahrten" aria-current="page">Fahrten</button><button data-tab="kosten">Kosten</button><button data-tab="autos">Autos</button></div></nav>
@@ -787,14 +789,68 @@ async function setup(){
 
 /* ---------- Sicherung ---------- */
 const memo=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
+// Automatische Sicherung: eine Datei außerhalb der Browserdaten, nach jeder Änderung neu geschrieben.
+// mode: aus | an | pause (Erlaubnis fehlt) | fehler. Eine leere App schreibt nie, damit sie keine gute Sicherung ersetzt.
+const Auto=(()=>{
+  let h=null,mode='aus',deny=false,timer,busy=null,again=false,asked=false;
+  const store=async(m,f)=>{const r=indexedDB.open('fahrtenkosten-datei',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');
+    const d=await new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+    try{return await new Promise((ok,no)=>{const t=d.transaction('h',m),q=f(t.objectStore('h'));t.oncomplete=()=>ok(q.result);t.onabort=t.onerror=()=>no(t.error)})}finally{d.close()}};
+  const may=async()=>!h.queryPermission||await h.queryPermission({mode:'readwrite'})==='granted';
+  const grant=async()=>!h.requestPermission||await h.requestPermission({mode:'readwrite'})==='granted';
+  const has=()=>raw.length||rawC.length;
+  async function put(){
+    const b=await Lokal.backup(),w=await h.createWritable();
+    try{await w.write(b);await w.close()}catch(e){w.abort?.().catch(()=>{});throw e}
+    if((await h.getFile()).size!==b.size)throw new Error('Unvollständig');
+  }
+  async function write(){
+    if(!h||!has())return;
+    if(busy){again=true;return busy}
+    busy=(async()=>{
+      do{again=false;
+        try{
+          let ok=await may();
+          if(!ok&&!asked&&navigator.userActivation?.isActive){asked=true;ok=await grant().catch(()=>false)}
+          if(!ok){mode='pause';break}
+          await put();mode='an';memo('offen','');memo('sicher',today());
+        }catch{mode='fehler';break}
+      }while(again)
+    })();
+    await busy;busy=null;backupInfo();
+  }
+  return{
+    get mode(){return mode},get can(){return !deny&&'showSaveFilePicker' in window},get name(){return h?.name||''},
+    async start(){try{h=await store('readonly',s=>s.get('datei'))||null}catch{}if(!h)return;mode=await may().catch(()=>false)?'an':'pause';if(memo('offen'))await write();backupInfo()},
+    changed(){memo('offen','1');backupInfo();clearTimeout(timer);timer=setTimeout(write,300)},
+    // Knopf: einrichten, fortsetzen oder neue Datei wählen
+    async go(){
+      if(h&&mode==='pause'){if(await grant().catch(()=>false))await write();else toast('Ohne Erlaubnis kann die App nicht in die Datei schreiben.');return}
+      const n=new Date();let f;
+      try{f=await showSaveFilePicker({suggestedName:`fahrtenkosten-auto-${today()}-${p2(n.getHours())}${p2(n.getMinutes())}.json`,types:[{description:'Sicherung',accept:{'application/json':['.json']}}]})}
+      catch(e){if(e.name!=='AbortError'){deny=true;h=null;mode='aus';backupInfo();toast('Dein Browser erlaubt keine automatische Sicherung. Speichere sie von Hand.')}return}
+      h=f;asked=false;await write();
+      if(mode==='an'){await store('readwrite',s=>s.put(h,'datei')).catch(()=>{mode='fehler'});backupInfo()}
+      if(mode==='an')toast('Automatische Sicherung ist an. Merk dir, wo die Datei liegt.');else toast('In diese Datei kann die App nicht schreiben. Wähle einen anderen Ort, zum Beispiel Downloads.');
+    }
+  };
+})();
 function backupInfo(){
-  const d=memo('sicher'),n=okDay(d)?gap(day(d),day(today())):null,has=raw.length||rawC.length;
-  $('bakText').textContent=!has?'Hier kannst du eine Sicherung einspielen, zum Beispiel nach einem Handywechsel.':n===null?'Noch keine Sicherung. Deine Einträge gibt es nur auf diesem Gerät.':'Letzte Sicherung: '+(n<1?'heute':n===1?'gestern':'vor '+n+' Tagen')+(n>30?'. Zeit für eine neue.':'.');
+  const d=memo('sicher'),n=okDay(d)?gap(day(d),day(today())):null,has=raw.length||rawC.length,m=Auto.mode;
+  const last=n===null?'Noch keine Sicherung.':'Letzte Sicherung: '+(n<1?'heute':n===1?'gestern':'vor '+n+' Tagen')+'.';
+  $('bakText').textContent=!has?'Hier kannst du eine Sicherung einspielen, zum Beispiel nach einem Handywechsel oder wenn du die Browserdaten gelöscht hast.':m==='an'?`Automatische Sicherung ist an, Datei „${Auto.name}“. ${last}`:last+' Löschst du die Browserdaten, sind alle Einträge ohne Sicherung weg.';
   $('bak').disabled=!has;
+  const act=m==='pause'?'Automatische Sicherung fortsetzen':m==='fehler'?'Neue Sicherungsdatei wählen':Auto.can?'Automatisch sichern':'';
+  $('autoGo').hidden=!has||!act||m==='an';$('autoGo').textContent=act;
+  $('safe').hidden=!has||m==='an'||!act&&!memo('offen')&&n!==null;
+  $('safeText').textContent=m==='pause'?'Die automatische Sicherung pausiert, weil Android die Erlaubnis neu braucht.':m==='fehler'?'Die Sicherungsdatei lässt sich nicht mehr beschreiben. Neue Einträge sind nicht gesichert.':act?'Nicht gesichert: Löschst du die Browserdaten, sind deine Einträge weg. Leg einmal eine Datei fest, dann sichert die App dort jede Änderung.':'Es gibt neue Einträge, die nicht gesichert sind. Löschst du die Browserdaten, sind sie weg.';
+  $('safeGo').textContent=act||'Jetzt sichern';
 }
+$('autoGo').onclick=()=>Auto.go();
+$('safeGo').onclick=()=>$('autoGo').textContent?Auto.go():$('bak').onclick();
 $('bak').onclick=async()=>{
   const b=$('bak');b.disabled=true;
-  try{Lokal.save('fahrtenkosten-sicherung-'+today()+'.json',await Lokal.backup());memo('sicher',today());toast('Sicherung liegt in deinen Downloads. Kopiere sie am besten in deinen Cloud-Speicher.')}
+  try{Lokal.save('fahrtenkosten-sicherung-'+today()+'.json',await Lokal.backup());memo('sicher',today());memo('offen','');toast('Sicherung liegt in deinen Downloads. Kopiere sie am besten in deinen Cloud-Speicher.')}
   catch{toast('Die Sicherung hat nicht geklappt.')}
   backupInfo();
 };
@@ -833,7 +889,9 @@ async function boot(){
   });
   await db.collection('trips').listen(r=>{raw=r.map(d=>({...d.data,id:d.id}));sync()});
   await db.collection('costs').listen(r=>{rawC=r.map(d=>({...d.data,id:d.id})).filter(c=>c.kind==='afa'?okAfa(c):Number.isFinite(c.amount)&&(RHY[c.every]&&c.every||okDay(c.date))).map(c=>({...c,name:String(c.name||'Kosten'),every:RHY[c.every]?c.every:0}));sync()});
+  for(const n of['cars','cats','trips','costs'])await db.collection(n).listen(()=>{if(ready)Auto.changed()});
   await setup();ready=true;btns.forEach(i=>$(i).disabled=false);render();
+  Auto.start();
   assets.purge(new Set([...raw,...rawC].map(r=>r.photo).filter(Boolean))).catch(()=>{});
 }
 boot().catch(()=>{$('state').textContent='Deine Daten lassen sich nicht laden. Schließ die App und öffne sie neu.'});
